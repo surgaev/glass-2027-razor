@@ -335,7 +335,7 @@ export class ApiKeyHeader extends LitElement {
         this.llmApiKey = '';
         this.sttApiKey = '';
         this.llmProvider = 'openai';
-        this.sttProvider = 'openai';
+        this.sttProvider = 'whisper';
         this.providers = { llm: [], stt: [] }; // 초기화
         // Ollama related
         this.modelSuggestions = [];
@@ -454,7 +454,9 @@ export class ApiKeyHeader extends LitElement {
 
             // 기본 선택 값 설정
             if (llmProviders.length > 0) this.llmProvider = llmProviders[0].id;
-            if (sttProviders.length > 0) this.sttProvider = sttProviders[0].id;
+            if (!sttProviders.some(provider => provider.id === this.sttProvider) && sttProviders.length) {
+                this.sttProvider = sttProviders[0].id;
+            }
 
             // Ollama 상태 및 모델 제안 로드
             if (ollamaStatus?.success) {
@@ -570,10 +572,6 @@ export class ApiKeyHeader extends LitElement {
         this.llmProvider = newProvider;
         this.errorMessage = '';
         this.successMessage = '';
-
-        if (['openai', 'gemini'].includes(this.llmProvider)) {
-            this.sttProvider = this.llmProvider;
-        }
 
         // Reset retry state
         this.retryCount = 0;

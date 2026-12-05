@@ -414,6 +414,15 @@ export class SettingsView extends LitElement {
             justify-content: space-between; 
             align-items: center; 
         }
+        .model-item::before {
+            content: '';
+            flex: 0 0 14px;
+            margin-right: 4px;
+            color: white;
+            font-weight: 700;
+        }
+        .model-item.selected::before { content: '✓'; }
+        .model-item > span:first-child { flex: 1; }
         .model-item:hover { background-color: rgba(255,255,255,0.1); }
         .model-item.selected { background-color: rgba(0, 122, 255, 0.4); font-weight: 500; }
         .model-status { 
@@ -490,9 +499,10 @@ export class SettingsView extends LitElement {
         apiKeys: { type: Object, state: true },
         availableLlmModels: { type: Array, state: true },
         availableSttModels: { type: Array, state: true },
-        selectedLlm: { type: String, state: true },
+        selectedAsk: { type: String, state: true },
+        selectedSummary: { type: String, state: true },
         selectedStt: { type: String, state: true },
-        isLlmListVisible: { type: Boolean },
+        visibleLlmRole: { type: String },
         isSttListVisible: { type: Boolean },
         presets: { type: Array, state: true },
         selectedPreset: { type: Object, state: true },
@@ -521,9 +531,10 @@ export class SettingsView extends LitElement {
         this.saving = false;
         this.availableLlmModels = [];
         this.availableSttModels = [];
-        this.selectedLlm = null;
+        this.selectedAsk = null;
+        this.selectedSummary = null;
         this.selectedStt = null;
-        this.isLlmListVisible = false;
+        this.visibleLlmRole = '';
         this.isSttListVisible = false;
         this.presets = [];
         this.selectedPreset = null;
@@ -637,7 +648,8 @@ export class SettingsView extends LitElement {
                 this.apiKeys = storedKeys;
                 this.availableLlmModels = availableLlm;
                 this.availableSttModels = availableStt;
-                this.selectedLlm = selectedModels.llm;
+                this.selectedAsk = selectedModels.ask;
+                this.selectedSummary = selectedModels.summary;
                 this.selectedStt = selectedModels.stt;
             }
 
@@ -734,32 +746,31 @@ export class SettingsView extends LitElement {
         ]);
         this.availableLlmModels = availableLlm;
         this.availableSttModels = availableStt;
-        this.selectedLlm = selected.llm;
+        this.selectedAsk = selected.ask;
+        this.selectedSummary = selected.summary;
         this.selectedStt = selected.stt;
         this.apiKeys = storedKeys;
         this.requestUpdate();
     }
     
     async toggleModelList(type) {
-        const visibilityProp = type === 'llm' ? 'isLlmListVisible' : 'isSttListVisible';
-
-        if (!this[visibilityProp]) {
+        const isOpen = type === 'stt' ? this.isSttListVisible : this.visibleLlmRole === type;
+        if (!isOpen) {
             this.saving = true;
-            this.requestUpdate();
-            
-            await this.refreshModelData();
-
-            this.saving = false;
+            try {
+                await this.refreshModelData();
+            } finally {
+                this.saving = false;
+            }
         }
-
-        // 데이터 새로고침 후, 목록의 표시 상태를 토글합니다.
-        this[visibilityProp] = !this[visibilityProp];
+        this.isSttListVisible = type === 'stt' && !isOpen;
+        this.visibleLlmRole = type !== 'stt' && !isOpen ? type : '';
         this.requestUpdate();
     }
     
     async selectModel(type, modelId) {
         // Check if this is an Ollama model that needs to be installed
-        const provider = this.getProviderForModel(type, modelId);
+        const provider = this.getProviderForModel(type === 'stt' ? 'stt' : 'llm', modelId);
         if (provider === 'ollama') {
             const ollamaModel = this.ollamaModels.find(m => m.name === modelId);
             if (ollamaModel && !ollamaModel.installed && !ollamaModel.installing) {
@@ -781,12 +792,19 @@ export class SettingsView extends LitElement {
         }
         
         this.saving = true;
-        await window.api.settingsView.setSelectedModel({ type, modelId });
-        if (type === 'llm') this.selectedLlm = modelId;
-        if (type === 'stt') this.selectedStt = modelId;
-        this.isLlmListVisible = false;
-        this.isSttListVisible = false;
-        this.saving = false;
+        try {
+            const saved = await window.api.settingsView.setSelectedModel({ type, modelId });
+            if (!saved) throw new Error('Model is no longer available.');
+            if (type === 'ask') this.selectedAsk = modelId;
+            if (type === 'summary') this.selectedSummary = modelId;
+            if (type === 'stt') this.selectedStt = modelId;
+            this.visibleLlmRole = '';
+            this.isSttListVisible = false;
+        } catch (error) {
+            alert(`Could not save model: ${error.message}`);
+        } finally {
+            this.saving = false;
+        }
         this.requestUpdate();
     }
     
@@ -1287,14 +1305,13 @@ export class SettingsView extends LitElement {
             return model ? model.name : id;
         }
 
-        const modelSelectionHTML = html`
-            <div class="model-selection-section">
+        const renderLlmSelection = (role, label, selected) => html`
                 <div class="model-select-group">
-                    <label>LLM Model: <strong>${getModelName('llm', this.selectedLlm) || 'Not Set'}</strong></label>
-                    <button class="settings-button full-width" @click=${() => this.toggleModelList('llm')} ?disabled=${this.saving || this.availableLlmModels.length === 0}>
-                        Change LLM Model
+                    <label>${label}: <strong>${getModelName('llm', selected) || 'Not Set'}</strong></label>
+                    <button class="settings-button full-width" @click=${() => this.toggleModelList(role)} ?disabled=${this.saving || this.availableLlmModels.length === 0}>
+                        Change ${label}
                     </button>
-                    ${this.isLlmListVisible ? html`
+                    ${this.visibleLlmRole === role ? html`
                         <div class="model-list">
                             ${this.availableLlmModels.map(model => {
                                 const isOllama = this.getProviderForModel('llm', model.id) === 'ollama';
@@ -1303,8 +1320,9 @@ export class SettingsView extends LitElement {
                                 const installProgress = this.installingModels[model.id] || 0;
                                 
                                 return html`
-                                    <div class="model-item ${this.selectedLlm === model.id ? 'selected' : ''}" 
-                                         @click=${() => this.selectModel('llm', model.id)}>
+                                    <div class="model-item ${selected === model.id ? 'selected' : ''}"
+                                         aria-current=${selected === model.id ? 'true' : 'false'}
+                                         @click=${() => this.selectModel(role, model.id)}>
                                         <span>${model.name}</span>
                                         ${isOllama ? html`
                                             ${isInstalling ? html`
@@ -1312,7 +1330,7 @@ export class SettingsView extends LitElement {
                                                     <div class="install-progress-bar" style="width: ${installProgress}%"></div>
                                 </div>
                                             ` : ollamaModel?.installed ? html`
-                                                <span class="model-status installed">✓ Installed</span>
+                                                <span class="model-status installed">Installed</span>
                                             ` : html`
                                                 <span class="model-status not-installed">Click to install</span>
                                             `}
@@ -1323,6 +1341,12 @@ export class SettingsView extends LitElement {
                         </div>
                     ` : ''}
                 </div>
+        `;
+
+        const modelSelectionHTML = html`
+            <div class="model-selection-section">
+                ${renderLlmSelection('summary', 'Summary model', this.selectedSummary)}
+                ${renderLlmSelection('ask', 'Ask model', this.selectedAsk)}
                 <div class="model-select-group">
                     <label>STT Model: <strong>${getModelName('stt', this.selectedStt) || 'Not Set'}</strong></label>
                     <button class="settings-button full-width" @click=${() => this.toggleModelList('stt')} ?disabled=${this.saving || this.availableSttModels.length === 0}>
@@ -1339,7 +1363,8 @@ export class SettingsView extends LitElement {
                                 const installProgress = this.installingModels[model.id] || 0;
                                 
                                 return html`
-                                    <div class="model-item ${this.selectedStt === model.id ? 'selected' : ''}" 
+                                    <div class="model-item ${this.selectedStt === model.id ? 'selected' : ''}"
+                                         aria-current=${this.selectedStt === model.id ? 'true' : 'false'}
                                          @click=${() => this.selectModel('stt', model.id)}>
                                         <span>${model.name}</span>
                                         ${isWhisper ? html`
@@ -1348,7 +1373,7 @@ export class SettingsView extends LitElement {
                                                     <div class="install-progress-bar" style="width: ${installProgress}%"></div>
                                                 </div>
                                             ` : whisperModel?.installed ? html`
-                                                <span class="model-status installed">✓ Installed</span>
+                                                <span class="model-status installed">Installed</span>
                                             ` : html`
                                                 <span class="model-status not-installed">Not Installed</span>
                                             `}

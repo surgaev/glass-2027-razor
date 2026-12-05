@@ -4,19 +4,15 @@
   </a>
 
   <h1 align="center">Glass 2027 Razor 🪒🧠</h1>
-  <p align="center"><i>A personal local-first fork of <a href="https://github.com/pickle-com/glass">Glass by Pickle</a></i></p>
+  <p align="center"><i>Live video call summaries on macOS · A fork of <a href="https://github.com/pickle-com/glass">Glass by Pickle</a></i></p>
 
 </p>
 
 > This is a personal fork of [pickle-com/glass](https://github.com/pickle-com/glass), which is itself a fork of [CheatingDaddy](https://github.com/sohzm/cheating-daddy). Thanks to the Pickle team, [Soham](https://x.com/soham_btw), and all the open-source contributors who made the original project possible.
 
-🤖 **Fast, light & open-source**—Glass lives on your desktop, sees what you see, listens in real time, understands your context, and turns every moment into structured knowledge.
+**Glass writes a running summary of your video call.** Press **⌘⇧Enter** to start listening. Glass transcribes your microphone and the other side of the call separately. Every five completed turns, Insights updates the key points and suggests follow-up questions. Press the shortcut again to stop and save the last turns.
 
-💬 **Proactive in meetings**—it surfaces action items, summaries, and answers the instant you need them.
-
-🫥️ **Truly invisible**—never shows up in screen recordings, screenshots, or your dock; no always-on capture or hidden sharing.
-
-🪒 **This fork's focus**—a debugged, tuned local-first setup: accurate offline Whisper + VAD speech recognition, a working OpenAI GA-API integration, and several UX/reliability fixes made while running it day-to-day on macOS.
+Use **Ask** to ask a question about the conversation or what is on screen. In the current source, Settings lets you choose separate models for summaries and Ask. Whisper Large v3 Turbo transcribes locally. For local summaries and answers as well, choose an installed Ollama model for both tasks. An OpenAI selection sends the relevant context to the API.
 
 ## Install Glass 2027 Razor
 
@@ -116,7 +112,7 @@ For the optional Portkey gateway, set `PORTKEY_API_KEY` in the environment that 
 
 ### Choosing an OpenAI model, topping up, and tracking spend
 
-**Which model to pick** (as of July 2026, OpenAI's current lineup): the **GPT-5.6** family ships in three tiers — **Sol** (flagship), **Terra** (balanced, what this fork defaults to), and **Luna** (cheapest/fastest, $1/$6 per 1M input/output tokens). For everyday use through Glass (Q&A, meeting insights, short answers) Terra is a solid default; Luna is worth switching to for cost if it's enabled for your account (some accounts hit a `missing scopes` permission error on Luna specifically at launch — regenerate your API key with full/unrestricted permissions if you see that). Newer reasoning models (GPT-5.x, GPT-5.6) reject a custom `temperature` value and require `max_completion_tokens` — already handled by this fork's code, no action needed. For STT, this fork uses `gpt-live-transcribe`, OpenAI's July 2026 low-latency model tuned for noisy real-world audio — noticeably better than the older `gpt-4o-mini-transcribe` on real calls.
+**Model choices in the current source.** With OpenAI configured, Summary uses `gpt-6-luna` and Ask uses `gpt-6.1-terra` by default. Change either independently in Settings. For cloud speech recognition, choose `gpt-transcribe` for text after a turn or `gpt-live-transcribe` for live captions.
 
 **Enabling models for your project:** newer/cheaper model tiers aren't always allow-listed for a project by default. Go to [platform.openai.com](https://platform.openai.com) → **Project Settings → Limits → Model usage → Select models** and make sure the models you want (`gpt-5.6-terra`, `gpt-live-transcribe`, etc.) are checked under "Allow".
 
@@ -156,19 +152,17 @@ Bug reports and feature requests: [Issues](https://github.com/surgaev/glass-2027
 ---
 
 <h1 align="center">Glass 2027 Razor 🪒🧠 (Русская версия)</h1>
-<p align="center"><i>Личный локально-ориентированный форк <a href="https://github.com/pickle-com/glass">Glass by Pickle</a></i></p>
+<p align="center"><i>Резюме видеосозвонов на macOS · Форк <a href="https://github.com/pickle-com/glass">Glass by Pickle</a></i></p>
 
 > Это личный форк [pickle-com/glass](https://github.com/pickle-com/glass), который сам является форком [CheatingDaddy](https://github.com/sohzm/cheating-daddy). Спасибо команде Pickle, [Soham](https://x.com/soham_btw) и всем opensource-контрибьюторам, благодаря которым появился оригинальный проект.
 
-🤖 **Быстрый, лёгкий и открытый исходный код** — Glass живёт на твоём рабочем столе, видит то же, что и ты, слушает в реальном времени, понимает контекст и превращает каждый момент в структурированное знание.
+**Glass составляет резюме видеосозвона прямо во время разговора.** Нажми **⌘⇧Enter** в начале встречи. Glass отдельно распознаёт твой микрофон и голоса из системного звука. После каждых пяти завершённых реплик в Insights обновляются основные тезисы и появляются вопросы для продолжения обсуждения. Повторное нажатие останавливает запись и сохраняет последние реплики.
 
-💬 **Проактивен на встречах** — сразу выдаёт пункты действий, саммари и ответы, как только они нужны.
-
-🫥️ **Полностью невидим** — никогда не попадает в запись экрана, скриншоты или док; без скрытого постоянного захвата данных.
-
-🪒 **Фокус этого форка** — отлаженная и настроенная локальная конфигурация: точное офлайн-распознавание речи (Whisper + VAD), рабочая интеграция с новым GA API OpenAI, и ряд UX/надёжностных правок, сделанных в процессе повседневного использования на macOS.
+В **Ask** можно задать вопрос по разговору или содержимому экрана. В актуальном исходном коде для резюме и Ask доступны отдельные настройки моделей. Whisper Large v3 Turbo распознаёт речь на Mac. Чтобы текст и вопросы тоже обрабатывались локально, выбери Ollama для обеих задач. При выборе OpenAI соответствующий контекст передаётся в API.
 
 ## Установка Glass 2027 Razor
+
+[Как выбрать локальные модели Ollama для резюме и Ask по объёму памяти компьютера](./docs/local-models.ru.md).
 
 ### Вариант A — скачать готовую сборку (быстрее всего)
 
@@ -264,7 +258,7 @@ npm run setup
 
 ### Какую модель OpenAI выбрать, где пополнить баланс и смотреть траты
 
-**Какую модель брать** (актуально на июль 2026): семейство **GPT-5.6** идёт тремя уровнями — **Sol** (флагман), **Terra** (баланс, используется в этом форке по умолчанию) и **Luna** (самая дешёвая/быстрая, $1/$6 за 1M токенов вход/выход). Для повседневной работы через Glass (вопросы, аналитика встреч, короткие ответы) Terra — хороший вариант по умолчанию; на Luna стоит переключиться ради экономии, если она включена для твоего аккаунта (у некоторых аккаунтов на старте была ошибка `missing scopes` именно на Luna — если увидишь такое, перевыпусти API-ключ с полными правами). Новые reasoning-модели (GPT-5.x, GPT-5.6) не принимают кастомную `temperature` и требуют `max_completion_tokens` — это уже обработано в коде этого форка, ничего делать не нужно. Для распознавания речи форк использует `gpt-live-transcribe` — модель OpenAI от июля 2026 для низколатентной транскрипции, заточенная под шумную реальную речь — заметно лучше старой `gpt-4o-mini-transcribe` на реальных звонках.
+**Выбор моделей в актуальном исходном коде.** При настроенном OpenAI для резюме по умолчанию используется `gpt-6-luna`, для Ask — `gpt-6.1-terra`. Обе модели можно менять отдельно в Settings. Для облачного распознавания доступны `gpt-transcribe` после реплики и `gpt-live-transcribe` для живых субтитров.
 
 **Как включить модели для проекта:** новые/дешёвые уровни моделей не всегда разрешены для проекта по умолчанию. Зайди на [platform.openai.com](https://platform.openai.com) → **Project Settings → Limits → Model usage → Select models** и убедись, что нужные модели (`gpt-5.6-terra`, `gpt-live-transcribe` и т.д.) отмечены галочкой под "Allow".
 

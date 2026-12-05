@@ -25,6 +25,7 @@ class SmoothMovementManager {
             if (this.animationTimers.has(win)) {
                 clearTimeout(this.animationTimers.get(win));
                 this.animationTimers.delete(win);
+                this.isAnimating = this.animationTimers.size > 0;
             }
             return false;
         }
@@ -42,10 +43,7 @@ class SmoothMovementManager {
      * @param {number} [options.duration]
      */
     animateWindow(win, targetX, targetY, options = {}) {
-        if (!this._isWindowValid(win)) {
-            if (options.onComplete) options.onComplete();
-            return;
-        }
+        if (!this._isWindowValid(win)) return;
 
         const { sizeOverride, onComplete, duration: animDuration } = options;
         const start = win.getBounds();
@@ -54,10 +52,7 @@ class SmoothMovementManager {
         const { width, height } = sizeOverride || start;
 
         const step = () => {
-            if (!this._isWindowValid(win)) {
-                if (onComplete) onComplete();
-                return;
-            }
+            if (!this._isWindowValid(win)) return;
 
             const p = Math.min((Date.now() - startTime) / duration, 1);
             const eased = 1 - Math.pow(1 - p, 3); // ease-out-cubic
@@ -79,17 +74,12 @@ class SmoothMovementManager {
     }
 
     fade(win, { from, to, duration = 250, onComplete }) {
-        if (!this._isWindowValid(win)) {
-          if (onComplete) onComplete();
-          return;
-        }
+        if (!this._isWindowValid(win)) return;
         const startOpacity = from ?? win.getOpacity();
         const startTime = Date.now();
         
         const step = () => {
-            if (!this._isWindowValid(win)) {
-                if (onComplete) onComplete(); return;
-            }
+            if (!this._isWindowValid(win)) return;
             const progress = Math.min(1, (Date.now() - startTime) / duration);
             const eased = 1 - Math.pow(1 - progress, 3);
             win.setOpacity(startOpacity + (to - startOpacity) * eased);
@@ -109,10 +99,7 @@ class SmoothMovementManager {
             clearTimeout(this.animationTimers.get(win));
         }
 
-        if (!this._isWindowValid(win)) {
-            if (options.onComplete) options.onComplete();
-            return;
-        }
+        if (!this._isWindowValid(win)) return;
 
         this.isAnimating = true;
 
@@ -121,10 +108,7 @@ class SmoothMovementManager {
         const duration = options.duration || this.animationDuration;
     
         const step = () => {
-            if (!this._isWindowValid(win)) {
-                if (options.onComplete) options.onComplete();
-                return;
-            }
+            if (!this._isWindowValid(win)) return;
             
             const progress = Math.min(1, (Date.now() - startTime) / duration);
             const eased = 1 - Math.pow(1 - progress, 3);
@@ -155,10 +139,7 @@ class SmoothMovementManager {
     }
     
     animateWindowPosition(win, targetPosition, options = {}) {
-        if (!this._isWindowValid(win)) {
-            if (options.onComplete) options.onComplete();
-            return;
-        }
+        if (!this._isWindowValid(win)) return;
         const currentBounds = win.getBounds();
         const targetBounds = { ...currentBounds, ...targetPosition };
         this.animateWindowBounds(win, targetBounds, options);
@@ -184,6 +165,8 @@ class SmoothMovementManager {
             clearTimeout(this.animationFrameId);
             this.animationFrameId = null;
         }
+        for (const timer of this.animationTimers.values()) clearTimeout(timer);
+        this.animationTimers.clear();
         this.isAnimating = false;
         console.log('[Movement] Manager destroyed');
     }

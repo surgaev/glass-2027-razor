@@ -23,10 +23,13 @@ const PROVIDERS = {
       name: 'OpenAI',
       handler: () => require("./providers/openai"),
       llmModels: [
+          { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
+          { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
           { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra' },
       ],
       sttModels: [
-          { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe' },
+          { id: 'gpt-transcribe', name: 'GPT Transcribe (after each turn)' },
+          { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe (live captions)' },
           { id: 'gpt-4o-mini-transcribe-2025-12-15', name: 'GPT-4o Mini Transcribe' }
       ],
   },

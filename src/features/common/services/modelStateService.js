@@ -7,11 +7,19 @@ const providerSettingsRepository = require('../repositories/providerSettings');
 const authService = require('./authService');
 const ollamaModelRepository = require('../repositories/ollamaModel');
 
+const openaiDefaults = { summary: 'gpt-6-luna', ask: 'gpt-6.1-terra' };
+
+function roleSelection(store, role, activeLlm) {
+    const saved = store.get(`roleModels.${role}`);
+    if (saved) return saved;
+    if (activeLlm?.provider === 'openai') return openaiDefaults[role];
+    return activeLlm?.selected_llm_model || null;
+}
+
 class ModelStateService extends EventEmitter {
     constructor() {
         super();
         this.authService = authService;
-        // electron-store는 오직 레거시 데이터 마이그레이션 용도로만 사용됩니다.
         this.store = new Store({ name: 'pickle-glass-model-state' });
     }
 
@@ -183,9 +191,7 @@ class ModelStateService extends EventEmitter {
             if (!wasPreviouslyConfigured) {
                 console.log('[ModelStateService] First-time setup for openai-glass, setting default models.');
                 const llmModel = PROVIDERS['openai-glass']?.llmModels[0];
-                const sttModel = PROVIDERS['openai-glass']?.sttModels[0];
                 if (llmModel) await this.setSelectedModel('llm', llmModel.id);
-                if (sttModel) await this.setSelectedModel('stt', sttModel.id);
             } else {
                 console.log('[ModelStateService] openai-glass key updated, but respecting user\'s existing model selection.');
             }
@@ -301,11 +307,20 @@ class ModelStateService extends EventEmitter {
         const active = await providerSettingsRepository.getActiveSettings();
         return {
             llm: active.llm?.selected_llm_model || null,
+            summary: roleSelection(this.store, 'summary', active.llm),
+            ask: roleSelection(this.store, 'ask', active.llm),
             stt: active.stt?.selected_stt_model || null,
         };
     }
     
     async setSelectedModel(type, modelId) {
+        if (type === 'summary' || type === 'ask') {
+            const available = await this.getAvailableModels('llm');
+            if (!available.some(model => model.id === modelId)) return false;
+            this.store.set(`roleModels.${type}`, modelId);
+            this.emit('settings-updated');
+            return true;
+        }
         const provider = this.getProviderForModel(modelId, type);
         if (!provider) {
             console.warn(`[ModelStateService] No provider found for model ${modelId}`);
@@ -355,6 +370,14 @@ class ModelStateService extends EventEmitter {
     }
 
     async getCurrentModelInfo(type) {
+        if (type === 'summary' || type === 'ask') {
+            const active = await providerSettingsRepository.getActiveProvider('llm');
+            const model = roleSelection(this.store, type, active);
+            const provider = this.getProviderForModel(model, 'llm');
+            if (!provider) return null;
+            const setting = await providerSettingsRepository.getByProvider(provider);
+            return setting?.api_key ? { provider, model, apiKey: setting.api_key } : null;
+        }
         const activeSetting = await providerSettingsRepository.getActiveProvider(type);
         if (!activeSetting) return null;
         

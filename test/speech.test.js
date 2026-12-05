@@ -49,11 +49,11 @@ test('Realtime waits for setup, commits on a pause and drains the final turn on 
         receive(event) { this.onmessage({ data: JSON.stringify(event) }); }
     }
     require.cache[wsPath].exports = FakeSocket;
-    const provider = require('../src/features/common/ai/providers/openai');
+    const { createSTT, PROVIDERS } = require('../src/features/common/ai/factory');
     t.after(() => { require.cache[wsPath].exports = original; });
     const finals = [];
     let ready = false;
-    const opening = provider.createSTT({ apiKey: 'test', language: 'ru,en', callbacks: {
+    const opening = createSTT('openai', { apiKey: 'test', model: 'gpt-transcribe', language: 'ru,en', callbacks: {
         onmessage: event => { if (event.transcript) finals.push(event.transcript); }
     }}).then(session => { ready = true; return session; });
     socket.onopen();
@@ -61,6 +61,7 @@ test('Realtime waits for setup, commits on a pause and drains the final turn on 
     assert.equal(ready, false);
     const config = sent[0].session.audio.input;
     assert.equal(config.turn_detection, null);
+    assert.equal(config.transcription.model, 'gpt-transcribe');
     assert.deepEqual(config.transcription.languages, ['ru', 'en']);
     socket.receive({ type: 'session.updated' });
     const session = await opening;
@@ -78,7 +79,22 @@ test('Realtime waits for setup, commits on a pause and drains the final turn on 
     assert.deepEqual(finals, ['Первая', 'Последняя']);
     assert.equal(socket.readyState, 3);
 
-    const rejected = provider.createSTT({ apiKey: 'test' });
+    for (const { id } of PROVIDERS.openai.sttModels) {
+        const sessionReady = createSTT('openai', { apiKey: 'test', model: id, language: 'ru,en' });
+        socket.onopen();
+        const transcription = sent.at(-1).session.audio.input.transcription;
+        assert.equal(transcription.model, id);
+        if (id.startsWith('gpt-4o-')) {
+            assert.equal(transcription.language, 'ru');
+            assert.equal(transcription.languages, undefined);
+        } else {
+            assert.deepEqual(transcription.languages, ['ru', 'en']);
+        }
+        socket.receive({ type: 'session.updated' });
+        await (await sessionReady).close();
+    }
+
+    const rejected = createSTT('openai', { apiKey: 'test' });
     socket.onopen();
     socket.receive({ type: 'error', error: { message: 'Invalid session configuration' } });
     await assert.rejects(rejected, /Invalid session configuration/);

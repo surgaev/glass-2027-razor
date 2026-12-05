@@ -48,7 +48,7 @@ class OpenAIProvider {
  * @param {string} [opts.portkeyVirtualKey] - Portkey virtual key
  * @returns {Promise<object>} STT session
  */
-async function createSTT({ apiKey, language = 'en', callbacks = {}, usePortkey = false, portkeyVirtualKey, ...config }) {
+async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', callbacks = {}, usePortkey = false, portkeyVirtualKey, ...config }) {
   const keyType = usePortkey ? 'vKey' : 'apiKey';
   const key = usePortkey ? (portkeyVirtualKey || apiKey) : apiKey;
 
@@ -65,6 +65,8 @@ async function createSTT({ apiKey, language = 'en', callbacks = {}, usePortkey =
         'x-portkey-virtual-key': key,
       };
 
+  const languages = (language || 'en').split(',').map(code => code.trim()).filter(Boolean);
+  const legacyLanguage = model.startsWith('gpt-4o-') || model === 'whisper-1';
   const ws = new WebSocket(wsUrl, { headers });
 
   return new Promise((resolve, reject) => {
@@ -157,8 +159,8 @@ async function createSTT({ apiKey, language = 'en', callbacks = {}, usePortkey =
           input: {
             format: { type: 'audio/pcm', rate: 24000 },
             transcription: {
-              model: 'gpt-live-transcribe',
-              languages: (language || 'en').split(',').map(code => code.trim()).filter(Boolean),
+              model,
+              ...(legacyLanguage ? { language: languages[0] } : { languages }),
               ...(config.prompt ? { prompt: config.prompt } : {})
             },
             turn_detection: null,

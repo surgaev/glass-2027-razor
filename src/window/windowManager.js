@@ -156,7 +156,7 @@ function setupWindowController(windowPool, layoutManager, movementManager) {
 
     internalBridge.on('window:resizeHeaderWindow', ({ width, height }) => {
         const header = windowPool.get('header');
-        if (!header || movementManager.isAnimating) return;
+        if (!header || header.isDestroyed() || movementManager.isAnimating) return;
 
         const newHeaderBounds = layoutManager.calculateHeaderResize(header, { width, height });
         
@@ -198,7 +198,7 @@ function setupWindowController(windowPool, layoutManager, movementManager) {
     internalBridge.on('window:adjustWindowHeight', ({ winName, targetHeight }) => {
         console.log(`[Layout Debug] adjustWindowHeight: targetHeight=${targetHeight}`);
         const senderWindow = windowPool.get(winName);
-        if (senderWindow) {
+        if (senderWindow && !senderWindow.isDestroyed()) {
             const newBounds = layoutManager.calculateWindowHeightAdjustment(senderWindow, targetHeight);
             
             const wasResizable = senderWindow.isResizable();
