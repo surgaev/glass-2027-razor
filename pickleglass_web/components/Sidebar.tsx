@@ -199,7 +199,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             { name: 'Personal Profile', href: '/settings', icon: '/user.svg', isLucide: false, ariaLabel: 'Personal profile settings' },
             { name: 'Data & privacy', href: '/settings/privacy', icon: '/privacy.svg', isLucide: false, ariaLabel: 'Data and privacy settings' },
             { name: 'API usage', href: '/settings/usage', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'API usage and balances' },
-            { name: 'Support the project', href: '/settings/billing', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'Support the project' },
         ],
         []
     );
@@ -207,10 +206,18 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
     const bottomItems = useMemo(
         () => [
             {
+                href: '/support',
+                icon: '/credit-card.svg',
+                text: 'Support',
+                ariaLabel: 'Support',
+                external: false,
+            },
+            {
                 href: 'https://github.com/surgaev/glass-2027-razor/releases',
                 icon: '/download.svg',
                 text: 'Glass releases',
                 ariaLabel: 'Glass releases on GitHub (opens in a new tab)',
+                external: true,
             },
         ],
         []
@@ -461,15 +468,16 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 )}
 
                 <div className="mt-auto space-y-[0px]" role="navigation" aria-label="Additional links">
-                    {bottomItems.map((item, index) => (
+                    {bottomItems.map(item => (
                         <Link
                             key={item.text}
                             href={item.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            target={item.external ? '_blank' : undefined}
+                            rel={item.external ? 'noopener noreferrer' : undefined}
+                            aria-current={pathname === item.href ? 'page' : undefined}
                             className={`
                 group flex items-center rounded-[6px] px-[12px] py-[8px] text-[13px] text-[#282828]
-                hover:text-[#282828] hover:bg-[#f7f7f7] ${isCollapsed ? '' : 'gap-x-[10px]'}
+                hover:text-[#282828] hover:bg-[#f7f7f7] aria-[current=page]:bg-[#f2f2f2] ${isCollapsed ? '' : 'gap-x-[10px]'}
                 transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out 
                 focus:outline-none
               `}
@@ -477,7 +485,7 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                             aria-label={item.ariaLabel}
                             style={{ willChange: 'background-color, color' }}
                         >
-                            <div className=" overflow-hidden">
+                            <div className={isCollapsed ? 'hidden' : 'overflow-hidden'}>
                                 <span className="" style={getUniformTextStyle()}>
                                     {item.text}
                                 </span>

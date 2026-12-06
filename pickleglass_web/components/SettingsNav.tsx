@@ -4,10 +4,9 @@ const sections = [
   { id: 'profile', name: 'Local profile', href: '/settings' },
   { id: 'privacy', name: 'Data & privacy', href: '/settings/privacy' },
   { id: 'usage', name: 'API usage', href: '/settings/usage' },
-  { id: 'support', name: 'Support the project', href: '/settings/billing' },
 ] as const
 
-export default function SettingsNav({ active }: { active: 'profile' | 'privacy' | 'usage' | 'support' }) {
+export default function SettingsNav({ active }: { active: typeof sections[number]['id'] }) {
   return (
     <>
       <h1 className="text-3xl font-bold text-gray-900 mb-6">{sections.find(section => section.id === active)?.name}</h1>

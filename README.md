@@ -54,6 +54,16 @@ npm run setup
 
 This clones-in-place (you're already in the repo), installs dependencies, builds the renderer and web UI, and launches Glass 2027 Razor — not a generic "install some app" command, this specifically builds *this* repository's code as it sits on your disk right now.
 
+## Support the project
+
+If Glass helps with your meetings, you can donate **USDT on the TON network**. Select USDT and the TON network in your wallet, then scan the QR code or copy the address below.
+
+<img src="./pickleglass_web/public/usdt-ton.png" width="179" alt="QR code for the USDT donation address on TON">
+
+```text
+UQC_0QGpF97iaG2i_bQLLW2WiaGGj0xKY5ooiTeAPI3KNUix
+```
+
 ## Highlights
 
 ### Ask: get answers based on all your previous screen actions & audio
