@@ -5,6 +5,8 @@ export class WelcomeHeader extends LitElement {
     static styles = css`
         :host {
             display: block;
+            max-height: 100vh;
+            overflow-y: auto;
             font-family:
                 'Inter',
                 -apple-system,
@@ -25,7 +27,7 @@ export class WelcomeHeader extends LitElement {
             justify-content: flex-start;
             align-items: flex-start;
             gap: 16px;
-            display: inline-flex;
+            display: flex;
             -webkit-app-region: drag;
         }
         .close-button {
@@ -174,6 +176,24 @@ export class WelcomeHeader extends LitElement {
         this.handleClose = this.handleClose.bind(this);
     }
 
+    firstUpdated() {
+        const container = this.shadowRoot.querySelector('.container');
+        this.sizeObserver = new ResizeObserver(() => {
+            if (!this.isConnected) return;
+            const height = Math.ceil(container.getBoundingClientRect().height);
+            if (height > 0 && height !== this.contentHeight) {
+                this.contentHeight = height;
+                this.dispatchEvent(new CustomEvent('local-setup-resize', { detail: { height } }));
+            }
+        });
+        this.sizeObserver.observe(container);
+    }
+
+    disconnectedCallback() {
+        this.sizeObserver?.disconnect();
+        super.disconnectedCallback();
+    }
+
     updated(changedProperties) {
         super.updated(changedProperties);
         if (!this.showLocalSetup && (changedProperties.has('showLocalSetup') || !this.hasFocusedSetup)) {
@@ -194,7 +214,6 @@ export class WelcomeHeader extends LitElement {
 
     toggleLocalSetup(show) {
         this.showLocalSetup = show;
-        this.dispatchEvent(new CustomEvent('local-setup-resize', { detail: { height: show ? 490 : 364 } }));
     }
 
     render() {

@@ -77,8 +77,8 @@ const moveWindowStep = (direction) => {
     internalBridge.emit('window:moveStep', { direction });
 };
 
-const resizeHeaderWindow = ({ width, height }) => {
-    internalBridge.emit('window:resizeHeaderWindow', { width, height });
+const resizeHeaderWindow = ({ width, height, animate = true }) => {
+    internalBridge.emit('window:resizeHeaderWindow', { width, height, animate });
 };
 
 const handleHeaderAnimationFinished = (state) => {
@@ -155,18 +155,15 @@ function setupWindowController(windowPool, layoutManager, movementManager) {
         }
     });
 
-    internalBridge.on('window:resizeHeaderWindow', ({ width, height }) => {
+    internalBridge.on('window:resizeHeaderWindow', ({ width, height, animate }) => {
         const header = windowPool.get('header');
-        if (!header || header.isDestroyed() || movementManager.isAnimating) return;
-
-        const newHeaderBounds = layoutManager.calculateHeaderResize(header, { width, height });
-        
-        const wasResizable = header.isResizable();
-        if (!wasResizable) header.setResizable(true);
-
-        movementManager.animateWindowBounds(header, newHeaderBounds, {
+        if (!header || header.isDestroyed()) return;
+        const bounds = layoutManager.calculateHeaderResize(header, { width, height });
+        header.setResizable(true);
+        movementManager.animateWindowBounds(header, bounds, {
+            duration: animate ? movementManager.animationDuration : 1,
             onComplete: () => {
-                if (!wasResizable) header.setResizable(false);
+                header.setResizable(false);
                 updateChildWindowLayouts(true);
             }
         });

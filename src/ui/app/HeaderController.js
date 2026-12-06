@@ -242,7 +242,7 @@ class HeaderTransitionManager {
 
     async _resizeForWelcome(height = 364) {
         if (!window.api) return;
-        return window.api.headerController.resizeHeaderWindow({ width: 456, height })
+        return window.api.headerController.resizeHeaderWindow({ width: 456, height, animate: false })
             .catch(() => {});
     }
 

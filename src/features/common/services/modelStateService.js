@@ -395,6 +395,7 @@ class ModelStateService extends EventEmitter {
         // LLM
         const hasLlmKey = Object.entries(apiKeyMap).some(([provider, key]) => {
             if (!key) return false;
+            if (provider === 'ollama') return ollamaModelRepository.getInstalledModels().length > 0;
             if (provider === 'whisper') return false; // whisper는 LLM 없음
             return PROVIDERS[provider]?.llmModels?.length > 0;
         });
