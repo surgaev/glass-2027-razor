@@ -29,3 +29,29 @@ test('closing a window cancels its resize and fade callbacks', async () => {
     await new Promise(resolve => manager.animateWindowBounds(win, bounds, { duration: 10, onComplete: resolve }));
     assert.equal(manager.isAnimating, false);
 });
+
+test('late renderer loads leave closed native windows alone', () => {
+    const { EventEmitter } = require('node:events');
+    const attach = require('../src/window/applyLiquidGlassOnLoad');
+    for (const timing of ['window destroyed', 'renderer destroyed', 'closed', 'open']) {
+        const win = new EventEmitter();
+        const contents = new EventEmitter();
+        win.webContents = contents;
+        win.isDestroyed = () => timing === 'window destroyed';
+        contents.isDestroyed = () => timing === 'renderer destroyed';
+        win.getNativeWindowHandle = () => {
+            assert.equal(timing, 'open');
+            return 'native';
+        };
+        let attached = 0;
+        attach(win, {
+            GlassMaterialVariant: { bubbles: 'bubbles' },
+            addView: handle => { assert.equal(handle, 'native'); return 7; },
+            unstable_setVariant: (id, variant) => { assert.equal(id, 7); assert.equal(variant, 'bubbles'); attached++; },
+        });
+        if (timing === 'closed') win.emit('closed');
+        contents.emit('did-finish-load');
+        contents.emit('did-finish-load');
+        assert.equal(attached, timing === 'open' ? 1 : 0);
+    }
+});

@@ -1,4 +1,5 @@
 const { BrowserWindow, globalShortcut, screen, app, shell } = require('electron');
+const applyLiquidGlassOnLoad = require('./applyLiquidGlassOnLoad');
 const WindowLayoutManager = require('./windowLayoutManager');
 const SmoothMovementManager = require('./smoothMovementManager');
 const path = require('node:path');
@@ -475,14 +476,7 @@ function createFeatureWindows(header, namesToCreate) {
                 else {
                     listenLoadOptions.query.glass = 'true';
                     listen.loadFile(path.join(__dirname, '../ui/app/content.html'), listenLoadOptions);
-                    listen.webContents.once('did-finish-load', () => {
-                        const viewId = liquidGlass.addView(listen.getNativeWindowHandle());
-                        if (viewId !== -1) {
-                            liquidGlass.unstable_setVariant(viewId, liquidGlass.GlassMaterialVariant.bubbles);
-                            // liquidGlass.unstable_setScrim(viewId, 1);
-                            // liquidGlass.unstable_setSubdued(viewId, 1);
-                        }
-                    });
+                    applyLiquidGlassOnLoad(listen, liquidGlass);
                 }
                 if (!app.isPackaged && process.env.GLASS_DEVTOOLS === '1') {
                     listen.webContents.openDevTools({ mode: 'detach' });
@@ -506,14 +500,7 @@ function createFeatureWindows(header, namesToCreate) {
                 else {
                     askLoadOptions.query.glass = 'true';
                     ask.loadFile(path.join(__dirname, '../ui/app/content.html'), askLoadOptions);
-                    ask.webContents.once('did-finish-load', () => {
-                        const viewId = liquidGlass.addView(ask.getNativeWindowHandle());
-                        if (viewId !== -1) {
-                            liquidGlass.unstable_setVariant(viewId, liquidGlass.GlassMaterialVariant.bubbles);
-                            // liquidGlass.unstable_setScrim(viewId, 1);
-                            // liquidGlass.unstable_setSubdued(viewId, 1);
-                        }
-                    });
+                    applyLiquidGlassOnLoad(ask, liquidGlass);
                 }
                 
                 // Open DevTools in development
@@ -541,14 +528,7 @@ function createFeatureWindows(header, namesToCreate) {
                     settingsLoadOptions.query.glass = 'true';
                     settings.loadFile(path.join(__dirname,'../ui/app/content.html'), settingsLoadOptions)
                         .catch(console.error);
-                    settings.webContents.once('did-finish-load', () => {
-                        const viewId = liquidGlass.addView(settings.getNativeWindowHandle());
-                        if (viewId !== -1) {
-                            liquidGlass.unstable_setVariant(viewId, liquidGlass.GlassMaterialVariant.bubbles);
-                            // liquidGlass.unstable_setScrim(viewId, 1);
-                            // liquidGlass.unstable_setSubdued(viewId, 1);
-                        }
-                    });
+                    applyLiquidGlassOnLoad(settings, liquidGlass);
                 }
                 windowPool.set('settings', settings);  
 
@@ -581,12 +561,7 @@ function createFeatureWindows(header, namesToCreate) {
                 } else {
                     loadOptions.query.glass = 'true';
                     shortcutEditor.loadFile(path.join(__dirname, '../ui/app/content.html'), loadOptions);
-                    shortcutEditor.webContents.once('did-finish-load', () => {
-                        const viewId = liquidGlass.addView(shortcutEditor.getNativeWindowHandle());
-                        if (viewId !== -1) {
-                            liquidGlass.unstable_setVariant(viewId, liquidGlass.GlassMaterialVariant.bubbles);
-                        }
-                    });
+                    applyLiquidGlassOnLoad(shortcutEditor, liquidGlass);
                 }
 
                 windowPool.set('shortcut-settings', shortcutEditor);
@@ -688,14 +663,7 @@ function createWindows() {
     else {
         headerLoadOptions.query = { glass: 'true' };
         header.loadFile(path.join(__dirname, '../ui/app/header.html'), headerLoadOptions);
-        header.webContents.once('did-finish-load', () => {
-            const viewId = liquidGlass.addView(header.getNativeWindowHandle());
-            if (viewId !== -1) {
-                liquidGlass.unstable_setVariant(viewId, liquidGlass.GlassMaterialVariant.bubbles);
-                // liquidGlass.unstable_setScrim(viewId, 1); 
-                // liquidGlass.unstable_setSubdued(viewId, 1);
-            }
-        });
+        applyLiquidGlassOnLoad(header, liquidGlass);
     }
     windowPool.set('header', header);
     layoutManager = new WindowLayoutManager(windowPool);
@@ -710,6 +678,7 @@ function createWindows() {
     });
 
     header.webContents.once('dom-ready', () => {
+        if (header.isDestroyed()) return;
         shortcutsService.initialize(windowPool);
         shortcutsService.registerShortcuts();
     });
