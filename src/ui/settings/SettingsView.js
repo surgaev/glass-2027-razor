@@ -96,11 +96,6 @@ export class SettingsView extends LitElement {
             margin: 0 0 4px 0;
         }
 
-        .account-info {
-            font-size: 11px;
-            color: rgba(255, 255, 255, 0.7);
-            margin: 0;
-        }
 
         .invisibility-icon {
             padding-top: 2px;
@@ -287,6 +282,8 @@ export class SettingsView extends LitElement {
         }
 
         .preset-item {
+            width: 100%;
+            text-align: left;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -491,7 +488,6 @@ export class SettingsView extends LitElement {
     //////// after_modelStateService ////////
     static properties = {
         shortcuts: { type: Object, state: true },
-        firebaseUser: { type: Object, state: true },
         isLoading: { type: Boolean, state: true },
         isContentProtectionOn: { type: Boolean, state: true },
         saving: { type: Boolean, state: true },
@@ -505,10 +501,9 @@ export class SettingsView extends LitElement {
         visibleLlmRole: { type: String },
         isSttListVisible: { type: Boolean },
         presets: { type: Array, state: true },
-        selectedPreset: { type: Object, state: true },
+        selectedPresetId: { type: String, state: true },
+        presetError: { type: String, state: true },
         showPresets: { type: Boolean, state: true },
-        autoUpdateEnabled: { type: Boolean, state: true },
-        autoUpdateLoading: { type: Boolean, state: true },
         // Ollama related properties
         ollamaStatus: { type: Object, state: true },
         ollamaModels: { type: Array, state: true },
@@ -523,7 +518,6 @@ export class SettingsView extends LitElement {
         super();
         //////// after_modelStateService ////////
         this.shortcuts = {};
-        this.firebaseUser = null;
         this.apiKeys = { openai: '', gemini: '', anthropic: '', whisper: '' };
         this.providerConfig = {};
         this.isLoading = true;
@@ -537,7 +531,8 @@ export class SettingsView extends LitElement {
         this.visibleLlmRole = '';
         this.isSttListVisible = false;
         this.presets = [];
-        this.selectedPreset = null;
+        this.selectedPresetId = null;
+        this.presetError = '';
         this.showPresets = false;
         // Ollama related
         this.ollamaStatus = { installed: false, running: false };
@@ -546,9 +541,6 @@ export class SettingsView extends LitElement {
         // Whisper related
         this.whisperModels = [];
         this.whisperProgressTracker = null; // Will be initialized when needed
-        this.handleUsePicklesKey = this.handleUsePicklesKey.bind(this)
-        this.autoUpdateEnabled = true;
-        this.autoUpdateLoading = true;
         this.askResponseFontSize = 14;
         this.handleFontSizeChange = this.handleFontSizeChange.bind(this);
         if (window.api?.settingsView?.getFontSize) {
@@ -558,40 +550,6 @@ export class SettingsView extends LitElement {
         }
         this.loadInitialData();
         //////// after_modelStateService ////////
-    }
-
-    async loadAutoUpdateSetting() {
-        if (!window.api) return;
-        this.autoUpdateLoading = true;
-        try {
-            const enabled = await window.api.settingsView.getAutoUpdate();
-            this.autoUpdateEnabled = enabled;
-            console.log('Auto-update setting loaded:', enabled);
-        } catch (e) {
-            console.error('Error loading auto-update setting:', e);
-            this.autoUpdateEnabled = true; // fallback
-        }
-        this.autoUpdateLoading = false;
-        this.requestUpdate();
-    }
-
-    async handleToggleAutoUpdate() {
-        if (!window.api || this.autoUpdateLoading) return;
-        this.autoUpdateLoading = true;
-        this.requestUpdate();
-        try {
-            const newValue = !this.autoUpdateEnabled;
-            const result = await window.api.settingsView.setAutoUpdate(newValue);
-            if (result && result.success) {
-                this.autoUpdateEnabled = newValue;
-            } else {
-                console.error('Failed to update auto-update setting');
-            }
-        } catch (e) {
-            console.error('Error toggling auto-update:', e);
-        }
-        this.autoUpdateLoading = false;
-        this.requestUpdate();
     }
 
     async loadLocalAIStatus() {
@@ -632,15 +590,14 @@ export class SettingsView extends LitElement {
         this.isLoading = true;
         try {
             // Load essential data first
-            const [userState, modelSettings, presets, contentProtection, shortcuts] = await Promise.all([
-                window.api.settingsView.getCurrentUser(),
+            const [modelSettings, presets, contentProtection, shortcuts, selectedPresetId] = await Promise.all([
                 window.api.settingsView.getModelSettings(), // Facade call
                 window.api.settingsView.getPresets(),
                 window.api.settingsView.getContentProtectionStatus(),
-                window.api.settingsView.getCurrentShortcuts()
+                window.api.settingsView.getCurrentShortcuts(),
+                window.api.settingsView.getSelectedPresetId()
             ]);
             
-            if (userState && userState.isLoggedIn) this.firebaseUser = userState;
             
             if (modelSettings.success) {
                 const { config, storedKeys, availableLlm, availableStt, selectedModels } = modelSettings.data;
@@ -656,11 +613,8 @@ export class SettingsView extends LitElement {
             this.presets = presets || [];
             this.isContentProtectionOn = contentProtection;
             this.shortcuts = shortcuts || {};
-            if (this.presets.length > 0) {
-                const firstUserPreset = this.presets.find(p => p.is_default === 0);
-                if (firstUserPreset) this.selectedPreset = firstUserPreset;
-            }
-            
+            this.selectedPresetId = selectedPresetId;
+
             // Load LocalAI status asynchronously to improve initial load time
             this.loadLocalAIStatus();
         } catch (error) {
@@ -924,13 +878,6 @@ export class SettingsView extends LitElement {
     }
 
 
-    handleUsePicklesKey(e) {
-        e.preventDefault()
-        if (this.wasJustDragged) return
-
-        console.log("Requesting Firebase authentication from main process...")
-        window.api.settingsView.startFirebaseAuth();
-    }
     //////// after_modelStateService ////////
 
     handleFontSizeChange(e) {
@@ -949,7 +896,6 @@ export class SettingsView extends LitElement {
         this.setupEventListeners();
         this.setupIpcListeners();
         this.setupWindowResize();
-        this.loadAutoUpdateSetting();
         // Force one height calculation immediately (innerHeight may be 0 at first)
         setTimeout(() => this.updateScrollHeight(), 0);
     }
@@ -982,21 +928,11 @@ export class SettingsView extends LitElement {
     setupIpcListeners() {
         if (!window.api) return;
         
-        this._userStateListener = (event, userState) => {
-            console.log('[SettingsView] Received user-state-changed:', userState);
-            if (userState && userState.isLoggedIn) {
-                this.firebaseUser = userState;
-            } else {
-                this.firebaseUser = null;
-            }
-            this.loadAutoUpdateSetting();
-            // Reload model settings when user state changes (Firebase login/logout)
-            this.loadInitialData();
-        };
         
         this._settingsUpdatedListener = (event, settings) => {
             console.log('[SettingsView] Received settings-updated');
             this.settings = settings;
+            this.selectedPresetId = settings.selectedPresetId || null;
             this.requestUpdate();
         };
 
@@ -1007,12 +943,7 @@ export class SettingsView extends LitElement {
                 const presets = await window.api.settingsView.getPresets();
                 this.presets = presets || [];
                 
-                // 현재 선택된 프리셋이 삭제되었는지 확인 (사용자 프리셋만 고려)
-                const userPresets = this.presets.filter(p => p.is_default === 0);
-                if (this.selectedPreset && !userPresets.find(p => p.id === this.selectedPreset.id)) {
-                    this.selectedPreset = userPresets.length > 0 ? userPresets[0] : null;
-                }
-                
+                this.selectedPresetId = await window.api.settingsView.getSelectedPresetId();
                 this.requestUpdate();
             } catch (error) {
                 console.error('[SettingsView] Failed to refresh presets:', error);
@@ -1023,7 +954,6 @@ export class SettingsView extends LitElement {
             this.shortcuts = keybinds;
         };
         
-        window.api.settingsView.onUserStateChanged(this._userStateListener);
         window.api.settingsView.onSettingsUpdated(this._settingsUpdatedListener);
         window.api.settingsView.onPresetsUpdated(this._presetsUpdatedListener);
         window.api.settingsView.onShortcutsUpdated(this._shortcutListener);
@@ -1032,9 +962,6 @@ export class SettingsView extends LitElement {
     cleanupIpcListeners() {
         if (!window.api) return;
         
-        if (this._userStateListener) {
-            window.api.settingsView.removeOnUserStateChanged(this._userStateListener);
-        }
         if (this._settingsUpdatedListener) {
             window.api.settingsView.removeOnSettingsUpdated(this._settingsUpdatedListener);
         }
@@ -1122,9 +1049,17 @@ export class SettingsView extends LitElement {
     }
 
     async handlePresetSelect(preset) {
-        this.selectedPreset = preset;
-        // Here you could implement preset application logic
-        console.log('Selected preset:', preset);
+        if (this.saving) return;
+        this.saving = true;
+        this.presetError = '';
+        try {
+            const id = preset.id === this.selectedPresetId ? null : preset.id;
+            this.selectedPresetId = await window.api.settingsView.setSelectedPresetId(id);
+        } catch {
+            this.presetError = 'Could not save your preset selection.';
+        } finally {
+            this.saving = false;
+        }
     }
 
     handleMoveLeft() {
@@ -1176,10 +1111,6 @@ export class SettingsView extends LitElement {
         window.api.settingsView.quitApplication();
     }
 
-    handleFirebaseLogout() {
-        console.log('Firebase Logout clicked');
-        window.api.settingsView.firebaseLogout();
-    }
 
     async handleOllamaShutdown() {
         console.log('[SettingsView] Shutting down Ollama service...');
@@ -1222,7 +1153,6 @@ export class SettingsView extends LitElement {
             `;
         }
 
-        const loggedIn = !!this.firebaseUser;
 
         const apiKeyManagementHTML = html`
             <div class="api-key-section">
@@ -1286,7 +1216,7 @@ export class SettingsView extends LitElement {
                         <div class="provider-key-group">
                             <label for="key-input-${id}">${config.name} API Key</label>
                             <input type="password" id="key-input-${id}"
-                                placeholder=${loggedIn ? "Using Pickle's Key" : `Enter ${config.name} API Key`} 
+                                placeholder=${`Enter ${config.name} API Key`}
                                 .value=${this.apiKeys[id] || ''}
                             >
                             <div class="key-buttons">
@@ -1390,15 +1320,7 @@ export class SettingsView extends LitElement {
         return html`
             <div class="settings-container">
                 <div class="header-section">
-                    <div>
-                        <h1 class="app-title">Pickle Glass</h1>
-                        <div class="account-info">
-                            ${this.firebaseUser
-                                ? html`Account: ${this.firebaseUser.email || 'Logged In'}`
-                                : `Account: Not Logged In`
-                            }
-                        </div>
-                    </div>
+                    <h1 class="app-title">Razor</h1>
                     <div class="invisibility-icon ${this.isContentProtectionOn ? 'visible' : ''}" title="Invisibility is On">
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M9.785 7.41787C8.7 7.41787 7.79 8.19371 7.55667 9.22621C7.0025 8.98704 6.495 9.05121 6.11 9.22037C5.87083 8.18204 4.96083 7.41787 3.88167 7.41787C2.61583 7.41787 1.58333 8.46204 1.58333 9.75121C1.58333 11.0404 2.61583 12.0845 3.88167 12.0845C5.08333 12.0845 6.06333 11.1395 6.15667 9.93787C6.355 9.79787 6.87417 9.53537 7.51 9.94954C7.615 11.1454 8.58333 12.0845 9.785 12.0845C11.0508 12.0845 12.0833 11.0404 12.0833 9.75121C12.0833 8.46204 11.0508 7.41787 9.785 7.41787ZM3.88167 11.4195C2.97167 11.4195 2.2425 10.6729 2.2425 9.75121C2.2425 8.82954 2.9775 8.08287 3.88167 8.08287C4.79167 8.08287 5.52083 8.82954 5.52083 9.75121C5.52083 10.6729 4.79167 11.4195 3.88167 11.4195ZM9.785 11.4195C8.875 11.4195 8.14583 10.6729 8.14583 9.75121C8.14583 8.82954 8.875 8.08287 9.785 8.08287C10.695 8.08287 11.43 8.82954 11.43 9.75121C11.43 10.6729 10.6892 11.4195 9.785 11.4195ZM12.6667 5.95954H1V6.83454H12.6667V5.95954ZM8.8925 1.36871C8.76417 1.08287 8.4375 0.931207 8.12833 1.03037L6.83333 1.46204L5.5325 1.03037L5.50333 1.02454C5.19417 0.93704 4.8675 1.10037 4.75083 1.39787L3.33333 5.08454H10.3333L8.91 1.39787L8.8925 1.36871Z" fill="white"/>
@@ -1454,6 +1376,7 @@ export class SettingsView extends LitElement {
                         </span>
                     </div>
                     
+                    ${this.presetError ? html`<p role="alert">${this.presetError}</p>` : ''}
                     <div class="preset-list ${this.showPresets ? '' : 'hidden'}">
                         ${this.presets.filter(p => p.is_default === 0).length === 0 ? html`
                             <div class="no-presets-message">
@@ -1463,29 +1386,28 @@ export class SettingsView extends LitElement {
                                 </span>
                             </div>
                         ` : this.presets.filter(p => p.is_default === 0).map(preset => html`
-                            <div class="preset-item ${this.selectedPreset?.id === preset.id ? 'selected' : ''}"
+                            <button type="button" aria-pressed=${this.selectedPresetId === preset.id} ?disabled=${this.saving}
+                                 title=${this.selectedPresetId === preset.id ? 'Click to turn off this preset' : 'Use for meeting summaries and Ask'}
+                                 class="preset-item ${this.selectedPresetId === preset.id ? 'selected' : ''}"
                                  @click=${() => this.handlePresetSelect(preset)}>
                                 <span class="preset-name">${preset.title}</span>
-                                ${this.selectedPreset?.id === preset.id ? html`<span class="preset-status">Selected</span>` : ''}
-                            </div>
+                                ${this.selectedPresetId === preset.id ? html`<span class="preset-status">✓ Selected</span>` : ''}
+                            </button>
                         `)}
                     </div>
                 </div>
 
                 <div class="buttons-section">
-                    <button class="settings-button full-width" @click=${this.handlePersonalize}>
-                        <span>Personalize / Meeting Notes</span>
-                    </button>
-                    <button class="settings-button full-width" @click=${this.handleToggleAutoUpdate} ?disabled=${this.autoUpdateLoading}>
-                        <span>Automatic Updates: ${this.autoUpdateEnabled ? 'On' : 'Off'}</span>
+                    <button class="settings-button full-width" @click=${() => window.api.settingsView.openMeetingNotesPage()}>
+                        <span>Meeting Notes</span>
                     </button>
                     
                     <div class="move-buttons">
                         <button class="settings-button half-width" @click=${this.handleMoveLeft}>
-                            <span>← Move</span>
+                            <span>Move Left</span>
                         </button>
                         <button class="settings-button half-width" @click=${this.handleMoveRight}>
-                            <span>Move →</span>
+                            <span>Move Right</span>
                         </button>
                     </div>
                     
@@ -1494,19 +1416,7 @@ export class SettingsView extends LitElement {
                     </button>
                     
                     <div class="bottom-buttons">
-                        ${this.firebaseUser
-                            ? html`
-                                <button class="settings-button half-width danger" @click=${this.handleFirebaseLogout}>
-                                    <span>Logout</span>
-                                </button>
-                                `
-                            : html`
-                                <button class="settings-button half-width" @click=${this.handleUsePicklesKey}>
-                                    <span>Login</span>
-                                </button>
-                                `
-                        }
-                        <button class="settings-button half-width danger" @click=${this.handleQuit}>
+                        <button class="settings-button full-width danger" @click=${this.handleQuit}>
                             <span>Quit</span>
                         </button>
                     </div>

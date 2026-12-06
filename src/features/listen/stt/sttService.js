@@ -506,6 +506,7 @@ class SttService {
         };
         
         const sttOptions = {
+            sessionId: this.sessionId,
             apiKey: this.modelInfo.apiKey,
             model: this.modelInfo.model,
             language: effectiveLanguage,

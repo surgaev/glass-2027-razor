@@ -4,6 +4,7 @@ import { useState, useEffect, Suspense } from 'react'
 import { useRedirectIfNotAuth } from '@/utils/auth'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import ConversationCosts from '@/components/ConversationCosts'
 import {
   UserProfile,
   SessionDetails,
@@ -30,6 +31,7 @@ function SessionDetailsContent() {
   const [isLoading, setIsLoading] = useState(true);
   const searchParams = useSearchParams();
   const sessionId = searchParams.get('sessionId');
+  const listUrl = searchParams.get('from') === 'meetings' ? '/activity?view=meetings' : '/activity';
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
 
@@ -56,7 +58,7 @@ function SessionDetailsContent() {
     setDeleting(true);
     try {
       await deleteSession(sessionId);
-      router.push('/activity');
+      router.push(listUrl);
     } catch (error) {
       alert('Failed to delete activity.');
       setDeleting(false);
@@ -81,8 +83,8 @@ function SessionDetailsContent() {
             <div className="max-w-4xl mx-auto px-8 py-12 text-center">
                 <h2 className="text-2xl font-semibold text-gray-900 mb-8">Session Not Found</h2>
                 <p className="text-gray-600">The requested session could not be found.</p>
-                                    <Link href="/activity" className="mt-4 inline-block text-blue-600 hover:text-blue-800">
-                        &larr; Back to Activity
+                                    <Link href={listUrl} className="mt-4 inline-block text-blue-600 hover:text-blue-800">
+                        &larr; Back
                     </Link>
             </div>
         </div>
@@ -95,7 +97,7 @@ function SessionDetailsContent() {
     <div className="min-h-screen bg-[#FDFCF9] text-gray-800">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
             <div className="mb-8">
-                <Link href="/activity" className="text-sm text-gray-500 hover:text-gray-700 flex items-center">
+                <Link href={listUrl} className="text-sm text-gray-500 hover:text-gray-700 flex items-center">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
@@ -125,6 +127,8 @@ function SessionDetailsContent() {
                         {deleting ? 'Deleting...' : 'Delete Activity'}
                     </button>
                 </div>
+
+                <ConversationCosts session={sessionDetails.session} />
 
                 {sessionDetails.summary && (
                     <Section title="Summary">
@@ -198,4 +202,4 @@ export default function SessionDetailsPage() {
       <SessionDetailsContent />
     </Suspense>
   );
-} 
+}

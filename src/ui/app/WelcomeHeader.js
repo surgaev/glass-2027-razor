@@ -161,13 +161,11 @@ export class WelcomeHeader extends LitElement {
     `;
 
     static properties = {
-        loginCallback: { type: Function },
         apiKeyCallback: { type: Function },
     };
 
     constructor() {
         super();
-        this.loginCallback = () => {};
         this.apiKeyCallback = () => {};
         this.handleClose = this.handleClose.bind(this);
     }
@@ -194,32 +192,19 @@ export class WelcomeHeader extends LitElement {
                 <div class="option-card">
                     <div class="divider"></div>
                     <div class="option-content">
-                        <div class="option-title">Quick start with default API key</div>
+                        <div class="option-title">Choose your models</div>
                         <div class="option-description">
-                            100% free with Pickle's OpenAI key<br/>No personal data collected<br/>Sign up with Google in seconds
-                        </div>
-                    </div>
-                    <button class="action-button" @click=${this.loginCallback}>
-                        <div class="button-text">Open Browser to Log in</div>
-                        <div class="button-icon"><div class="arrow-icon"></div></div>
-                    </button>
-                </div>
-                <div class="option-card">
-                    <div class="divider"></div>
-                    <div class="option-content">
-                        <div class="option-title">Use Personal API keys</div>
-                        <div class="option-description">
-                            Costs may apply based on your API usage<br/>No personal data collected<br/>Use your own API keys (OpenAI, Gemini, etc.)
+                            Choose local models or connect a cloud provider with your API key.
                         </div>
                     </div>
                     <button class="action-button" @click=${this.apiKeyCallback}>
-                        <div class="button-text">Enter Your API Key</div>
+                        <div class="button-text">Set up models</div>
                         <div class="button-icon"><div class="arrow-icon"></div></div>
                     </button>
                 </div>
                 <div class="footer">
-                    Glass does not collect your personal data —
-                    <span class="footer-link" @click=${this.openPrivacyPolicy}>See details</span>
+
+                    <span class="footer-link" @click=${this.openPrivacyPolicy}>Data &amp; privacy</span>
                 </div>
             </div>
         `;
@@ -228,7 +213,7 @@ export class WelcomeHeader extends LitElement {
     openPrivacyPolicy() {
         console.log('🔊 openPrivacyPolicy WelcomeHeader');
         if (window.api?.common) {
-            window.api.common.openExternal('https://pickle.com/privacy-policy');
+            window.api.common.openPrivacyPage();
         }
     }
 }

@@ -7,7 +7,7 @@ export default function Home() {
   const router = useRouter()
 
   useEffect(() => {
-    router.push('/personalize')
+    router.replace('/activity?view=meetings')
   }, [router])
 
   return (

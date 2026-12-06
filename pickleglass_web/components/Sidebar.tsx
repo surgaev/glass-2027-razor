@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useState, createElement, useEffect, useMemo, useCallback, memo } from 'react';
-import { Search, Activity, HelpCircle, Download, ChevronDown, User, Shield, Database, CreditCard, LogOut, LucideIcon } from 'lucide-react';
-import { logout, UserProfile, checkApiKeyStatus } from '@/utils/api';
+import { Search, Activity, HelpCircle, Download, ChevronDown, User, Shield, Database, CreditCard, LucideIcon } from 'lucide-react';
 import { useAuth } from '@/utils/auth';
 
 const ANIMATION_DURATION = {
@@ -150,19 +149,9 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
     const router = useRouter();
     const [isSettingsExpanded, setIsSettingsExpanded] = useState(pathname.startsWith('/settings'));
     const { user: userInfo, isLoading: authLoading } = useAuth();
-    const [hasApiKey, setHasApiKey] = useState<boolean | null>(null);
 
     const { isAnimating, getTextAnimationStyle, getSubmenuAnimationStyle, sidebarContainerStyle, getTextContainerStyle, getUniformTextStyle } =
         useAnimationStyles(isCollapsed);
-
-    useEffect(() => {
-        checkApiKeyStatus()
-            .then(status => setHasApiKey(status.hasApiKey))
-            .catch(err => {
-                console.error('Failed to check API key status:', err);
-                setHasApiKey(null); // Set to null on error
-            });
-    }, []);
 
     useEffect(() => {
         if (pathname.startsWith('/settings')) {
@@ -187,11 +176,11 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 ariaLabel: 'View my activity',
             },
             {
-                name: 'Personalize',
+                name: 'Prompt presets',
                 href: '/personalize',
                 icon: '/book.svg',
                 isLucide: false,
-                ariaLabel: 'Personalization settings',
+                ariaLabel: 'Edit instructions for summaries and Ask',
             },
             {
                 name: 'Settings',
@@ -209,7 +198,8 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
         () => [
             { name: 'Personal Profile', href: '/settings', icon: '/user.svg', isLucide: false, ariaLabel: 'Personal profile settings' },
             { name: 'Data & privacy', href: '/settings/privacy', icon: '/privacy.svg', isLucide: false, ariaLabel: 'Data and privacy settings' },
-            { name: 'Billing', href: '/settings/billing', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'Billing settings' },
+            { name: 'API usage', href: '/settings/usage', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'API usage and balances' },
+            { name: 'Support the project', href: '/settings/billing', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'Support the project' },
         ],
         []
     );
@@ -217,22 +207,10 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
     const bottomItems = useMemo(
         () => [
             {
-                href: 'https://discord.gg/UCZH5B5Hpd',
-                icon: '/linkout.svg',
-                text: 'Join Discord',
-                ariaLabel: 'Help Center (new window)',
-            },
-            {
-                href: 'https://www.dropbox.com/scl/fi/esk4h8z45sryvbremy57v/Pickle_latest.dmg?rlkey=92y535bz6p6gov6vd17x6q53b&st=9kl0annj&dl=1',
+                href: 'https://github.com/surgaev/glass-2027-razor/releases',
                 icon: '/download.svg',
-                text: 'Download Pickle Camera',
-                ariaLabel: 'Download Pickle Camera (new window)',
-            },
-            {
-                href: 'hhttps://www.dropbox.com/scl/fi/znid09apxiwtwvxer6oc9/Glass_latest.dmg?rlkey=gwvvyb3bizkl25frhs4k1zwds&st=37q31b4w&dl=1',
-                icon: '/download.svg',
-                text: 'Download Pickle Glass',
-                ariaLabel: 'Download Pickle Glass (new window)',
+                text: 'Glass releases',
+                ariaLabel: 'Glass releases on GitHub (opens in a new tab)',
             },
         ],
         []
@@ -247,14 +225,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             setIsSettingsExpanded(prev => !prev);
         }
     }, [pathname]);
-
-    const handleLogout = useCallback(async () => {
-        try {
-            await logout();
-        } catch (error) {
-            console.error('An error occurred during logout:', error);
-        }
-    }, []);
 
     const handleKeyDown = useCallback((event: React.KeyboardEvent, action?: () => void) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -374,42 +344,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                                         </Link>
                                     </li>
                                 ))}
-                                <li role="none">
-                                    {isFirebaseUser ? (
-                                        <button
-                                            onClick={handleLogout}
-                                            onKeyDown={e => handleKeyDown(e, handleLogout)}
-                                            className={`
-                                    group flex items-center rounded-lg px-[12px] py-[8px] text-[13px] gap-x-[9px]
-                                    text-red-600 hover:text-red-700 hover:bg-[#f7f7f7] w-full 
-                                    transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out
-                                    focus:outline-none
-                                  `}
-                                            style={{ willChange: 'background-color, color' }}
-                                            role="menuitem"
-                                            aria-label="Logout"
-                                        >
-                                            <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                            <span className="whitespace-nowrap">Logout</span>
-                                        </button>
-                                    ) : (
-                                        <Link
-                                            href="/login"
-                                            className={`
-                                    group flex items-center rounded-lg px-[12px] py-[8px] text-[13px] gap-x-[9px] 
-                                    text-[#282828] hover:text-[#282828] hover:bg-[#f7f7f7] w-full 
-                                    transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out
-                                    focus:outline-none
-                                  `}
-                                            style={{ willChange: 'background-color, color' }}
-                                            role="menuitem"
-                                            aria-label="Login"
-                                        >
-                                            <LogOut className="h-3.5 w-3.5 shrink-0 transform -scale-x-100" aria-hidden="true" />
-                                            <span className="whitespace-nowrap">Login</span>
-                                        </Link>
-                                    )}
-                                </li>
                             </ul>
                         </div>
                     </li>
@@ -449,7 +383,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             isCollapsed,
             isSettingsExpanded,
             toggleSettings,
-            handleLogout,
             handleKeyDown,
             getUniformTextStyle,
             getTextContainerStyle,
@@ -460,7 +393,7 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
 
     const getUserDisplayName = useCallback(() => {
         if (authLoading) return 'Loading...';
-        return userInfo?.display_name || 'Guest';
+        return userInfo?.display_name || 'Local profile';
     }, [userInfo, authLoading]);
 
     const getUserInitial = useCallback(() => {
@@ -468,7 +401,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
         return userInfo?.display_name ? userInfo.display_name.charAt(0).toUpperCase() : 'G';
     }, [userInfo, authLoading]);
 
-    const isFirebaseUser = userInfo && userInfo.uid !== 'default_user';
 
     return (
         <aside
@@ -480,30 +412,10 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
         >
             <header className={`group relative h-6 flex shrink-0 items-center justify-between`}>
                 {isCollapsed ? (
-                    <Link href="https://pickle.com" target="_blank" rel="noopener noreferrer" className="flex items-center">
-                        <Image src="/symbol.svg" alt="Logo" width={20} height={20} className="mx-3 shrink-0" />
-                        <button
-                            onClick={toggleSidebar}
-                            onKeyDown={e => handleKeyDown(e, toggleSidebar)}
-                            className={`${
-                                isCollapsed ? '' : ''
-                            } "absolute inset-0 flex items-center justify-center text-gray-500 hover:text-gray-800 rounded-md opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-out focus:outline-none`}
-                            aria-label="Open sidebar"
-                        >
-                            <Image src="/unfold.svg" alt="Open" width={18} height={18} className="h-4.5 w-4.5" />
-                        </button>
-                    </Link>
+                    <button onClick={toggleSidebar} aria-label="Open sidebar" className="mx-auto font-semibold text-gray-900">R</button>
                 ) : (
                     <>
-                        <Link href="https://pickle.com" target="_blank" rel="noopener noreferrer" className="flex items-center">
-                            <Image
-                                src={isCollapsed ? '/symbol.svg' : '/word.svg'}
-                                alt="pickleglass Logo"
-                                width={50}
-                                height={14}
-                                className="mx-3 shrink-0"
-                            />
-                        </Link>
+                        <Link href="/activity?view=meetings" aria-label="Razor — Meeting Notes" className="px-3 font-semibold text-gray-900">Razor</Link>
                         <button
                             onClick={toggleSidebar}
                             onKeyDown={e => handleKeyDown(e, toggleSidebar)}
@@ -540,10 +452,10 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                     </div>
                 </button>
 
-                {!isCollapsed && hasApiKey !== null && (
+                {!isCollapsed && (
                     <div className="px-2.5 py-2 text-center">
-                        <span className={`text-xs px-2 py-1 rounded-full ${hasApiKey ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
-                            {hasApiKey ? 'Local running' : 'Pickle Free System'}
+                        <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-800">
+                            On this Mac
                         </span>
                     </div>
                 )}
@@ -607,15 +519,8 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                         tabIndex={0}
                         role="button"
                         aria-label={`User: ${getUserDisplayName()}`}
-                        onKeyDown={e =>
-                            handleKeyDown(e, () => {
-                                if (isFirebaseUser) {
-                                    router.push('/settings');
-                                } else {
-                                    router.push('/login');
-                                }
-                            })
-                        }
+                        onClick={() => router.push('/settings')}
+                        onKeyDown={e => handleKeyDown(e, () => router.push('/settings'))}
                     >
                         {getUserInitial()}
                     </div>

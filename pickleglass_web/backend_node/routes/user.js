@@ -47,13 +47,25 @@ router.post('/find-or-create', async (req, res) => {
 router.post('/api-key', async (req, res) => {
     try {
         const { apiKey, provider = 'openai' } = req.body;
-        await ipcRequest(req, 'save-api-key', { apiKey, provider });
+        const result = await ipcRequest(req, 'save-api-key', { apiKey, provider });
+        if (result?.success === false) return res.status(400).json({ error: result.error });
         res.json({ message: 'API key saved successfully' });
     } catch (error) {
         console.error('Failed to save API key via IPC:', error);
         res.status(500).json({ error: 'Failed to save API key' });
     }
 });
+
+for (const [path, channel] of [['/openai-spend', 'get-openai-spend'], ['/deepgram-balance', 'get-deepgram-balance']]) {
+    router.get(path, async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        try {
+            res.json(await ipcRequest(req, channel));
+        } catch {
+            res.status(503).json({ error: 'Billing information is unavailable.' });
+        }
+    });
+}
 
 router.get('/api-key-status', async (req, res) => {
     try {

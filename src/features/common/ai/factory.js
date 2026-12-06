@@ -34,16 +34,6 @@ const PROVIDERS = {
       ],
   },
 
-  'openai-glass': {
-      name: 'OpenAI (Glass)',
-      handler: () => require("./providers/openai"),
-      llmModels: [
-          { id: 'gpt-4.1-glass', name: 'GPT-4.1 (glass)' },
-      ],
-      sttModels: [
-          { id: 'gpt-4o-mini-transcribe-glass', name: 'GPT-4o Mini Transcribe (glass)' }
-      ],
-  },
   'gemini': {
       name: 'Gemini',
       handler: () => require("./providers/gemini"),
@@ -102,7 +92,6 @@ function sanitizeModelId(model) {
 }
 
 function createSTT(provider, opts) {
-  if (provider === 'openai-glass') provider = 'openai';
   
   const handler = PROVIDERS[provider]?.handler();
   if (!handler?.createSTT) {
@@ -115,7 +104,6 @@ function createSTT(provider, opts) {
 }
 
 function createLLM(provider, opts) {
-  if (provider === 'openai-glass') provider = 'openai';
 
   const handler = PROVIDERS[provider]?.handler();
   if (!handler?.createLLM) {
@@ -128,7 +116,6 @@ function createLLM(provider, opts) {
 }
 
 function createStreamingLLM(provider, opts) {
-  if (provider === 'openai-glass') provider = 'openai';
   
   const handler = PROVIDERS[provider]?.handler();
   if (!handler?.createStreamingLLM) {

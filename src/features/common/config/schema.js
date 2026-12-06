@@ -9,11 +9,28 @@ const LATEST_SCHEMA = {
             { name: 'has_migrated_to_firebase', type: 'INTEGER DEFAULT 0' }
         ]
     },
+    usage_tracking: {
+        columns: [
+            { name: 'id', type: 'INTEGER PRIMARY KEY' },
+            { name: 'started_at', type: 'INTEGER NOT NULL' },
+        ]
+    },
+    openai_usage: {
+        columns: [
+            { name: 'id', type: 'TEXT PRIMARY KEY' },
+            { name: 'session_id', type: 'TEXT NOT NULL' },
+            { name: 'model', type: 'TEXT NOT NULL' },
+            { name: 'kind', type: 'TEXT NOT NULL' },
+            { name: 'incurred_at', type: 'INTEGER NOT NULL' },
+            { name: 'usd', type: 'REAL' },
+        ]
+    },
     sessions: {
         columns: [
             { name: 'id', type: 'TEXT PRIMARY KEY' },
             { name: 'uid', type: 'TEXT NOT NULL' },
             { name: 'title', type: 'TEXT' },
+            { name: 'usage_tracked', type: 'INTEGER DEFAULT 0' },
             { name: 'session_type', type: 'TEXT DEFAULT \'ask\'' },
             { name: 'started_at', type: 'INTEGER' },
             { name: 'ended_at', type: 'INTEGER' },

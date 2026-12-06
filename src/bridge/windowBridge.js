@@ -17,6 +17,8 @@ module.exports = {
 
     ipcMain.handle('open-login-page', () => windowManager.openLoginPage());
     ipcMain.handle('open-personalize-page', () => windowManager.openLoginPage());
+    ipcMain.handle('open-privacy-page', () => windowManager.openPrivacyPage());
+    ipcMain.handle('open-meeting-notes-page', () => windowManager.openMeetingNotesPage());
     ipcMain.handle('move-window-step', (event, direction) => windowManager.moveWindowStep(direction));
     ipcMain.handle('open-external', (event, url) => shell.openExternal(url));
 

@@ -803,7 +803,9 @@ export class AskView extends LitElement {
                 this.showTextInput = newState.showTextInput;
               
                 if (newState.showTextInput) {
-                  if (wasHidden) {
+                  if (newState.prefillText) {
+                    this.updateComplete.then(() => this.prefillTextInput(newState.prefillText));
+                  } else if (wasHidden) {
                     this.updateComplete.then(() => this.focusTextInput());
                   } else {
                     this.focusTextInput();
@@ -953,6 +955,21 @@ export class AskView extends LitElement {
             const textInput = this.shadowRoot?.getElementById('textInput');
             if (textInput) {
                 textInput.focus();
+            }
+        });
+    }
+
+    // Pre-fills the input with the last question from Insights' accumulating
+    // list, cursor at the end, so the user can send as-is or edit first —
+    // never auto-sent.
+    prefillTextInput(text) {
+        requestAnimationFrame(() => {
+            const textInput = this.shadowRoot?.getElementById('textInput');
+            if (textInput) {
+                textInput.value = text;
+                textInput.focus();
+                const end = text.length;
+                textInput.setSelectionRange?.(end, end);
             }
         });
     }

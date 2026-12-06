@@ -5,7 +5,7 @@ import ClientLayout from '@/components/ClientLayout'
 const inter = Inter({ subsets: ['latin'] })
 
 export const metadata = {
-  title: 'pickleglass - AI Assistant',
+  title: 'Razor · Meeting Notes',
   description: 'Personalized AI Assistant for various contexts',
 }
 

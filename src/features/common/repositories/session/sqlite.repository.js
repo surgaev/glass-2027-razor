@@ -1,15 +1,23 @@
 const sqliteClient = require('../../services/sqliteClient');
 
+const { categoryCostColumns } = require('../../services/openaiUsage');
+
+const sessionWithCosts = `
+    SELECT s.*, TOTAL(u.usd) AS openai_usd, COUNT(u.id) - COUNT(u.usd) AS openai_missing,
+        ${categoryCostColumns}
+    FROM sessions s LEFT JOIN openai_usage u ON u.session_id = s.id
+`;
+
 function getById(id) {
     const db = sqliteClient.getDb();
-    return db.prepare('SELECT * FROM sessions WHERE id = ?').get(id);
+    return db.prepare(`${sessionWithCosts} WHERE s.id = ? GROUP BY s.id`).get(id);
 }
 
 function create(uid, type = 'ask') {
     const db = sqliteClient.getDb();
     const sessionId = require('crypto').randomUUID();
     const now = Math.floor(Date.now() / 1000);
-    const query = `INSERT INTO sessions (id, uid, title, session_type, started_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`;
+    const query = `INSERT INTO sessions (id, uid, title, session_type, started_at, updated_at, usage_tracked) VALUES (?, ?, ?, ?, ?, ?, 1)`;
     
     try {
         db.prepare(query).run(sessionId, uid, `Session @ ${new Date().toLocaleTimeString()}`, type, now, now);
@@ -23,7 +31,7 @@ function create(uid, type = 'ask') {
 
 function getAllByUserId(uid) {
     const db = sqliteClient.getDb();
-    const query = "SELECT id, uid, title, session_type, started_at, ended_at, sync_state, updated_at FROM sessions WHERE uid = ? ORDER BY started_at DESC";
+    const query = `${sessionWithCosts} WHERE s.uid = ? GROUP BY s.id ORDER BY s.started_at DESC`;
     return db.prepare(query).all(uid);
 }
 
@@ -135,4 +143,4 @@ module.exports = {
     touch,
     getOrCreateActive,
     endAllActiveSessions,
-}; 
+};

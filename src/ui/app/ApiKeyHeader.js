@@ -1913,7 +1913,7 @@ export class ApiKeyHeader extends LitElement {
     openPrivacyPolicy() {
         console.log('🔊 openPrivacyPolicy ApiKeyHeader');
         if (window.api?.common) {
-            window.api.common.openExternal('https://pickle.com/privacy-policy');
+            window.api.common.openPrivacyPage();
         }
     }
 
@@ -2063,8 +2063,8 @@ export class ApiKeyHeader extends LitElement {
                 <div class="footer">
                     Get your API key from: OpenAI | Google | Anthropic
                     <br />
-                    Glass does not collect your personal data —
-                    <span class="footer-link" @click=${this.openPrivacyPolicy}>See details</span>
+
+                    <span class="footer-link" @click=${this.openPrivacyPolicy}>Data &amp; privacy</span>
                 </div>
 
                 <div class="error-message ${this.shouldFadeMessage('error') ? 'message-fade-out' : ''}" @animationend=${this.handleMessageFadeEnd}>

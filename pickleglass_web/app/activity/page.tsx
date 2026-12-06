@@ -1,7 +1,9 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { Suspense, useState, useEffect } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
+import ConversationCosts from '@/components/ConversationCosts'
 import { useRedirectIfNotAuth } from '@/utils/auth'
 import {
   UserProfile,
@@ -10,7 +12,8 @@ import {
   deleteSession,
 } from '@/utils/api'
 
-export default function ActivityPage() {
+function ActivityList() {
+  const meetingsOnly = useSearchParams().get('view') === 'meetings';
   const userInfo = useRedirectIfNotAuth() as UserProfile | null;
   const [sessions, setSessions] = useState<Session[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -42,6 +45,8 @@ export default function ActivityPage() {
     )
   }
 
+  const visibleSessions = meetingsOnly ? sessions.filter(session => session.session_type === 'listen') : sessions;
+
   const getGreeting = () => {
     const hour = new Date().getHours()
     if (hour < 12) return 'Good morning'
@@ -66,27 +71,27 @@ export default function ActivityPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-4xl mx-auto px-8 py-12">
-        <div className="text-center mb-12">
+        {meetingsOnly ? <h1 className="text-2xl font-semibold text-gray-900 mb-8">Meeting Notes</h1> : <div className="text-center mb-12">
           <h1 className="text-2xl text-gray-600">
             {getGreeting()}, {userInfo.display_name}
           </h1>
-        </div>
+        </div>}
         <div>
-          <h2 className="text-2xl font-semibold text-gray-900 mb-8 text-center">
+          {!meetingsOnly && <h2 className="text-2xl font-semibold text-gray-900 mb-8 text-center">
             Your Past Activity
-          </h2>
+          </h2>}
           {isLoading ? (
             <div className="text-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-600 mx-auto"></div>
               <p className="mt-4 text-gray-600">Loading conversations...</p>
             </div>
-          ) : sessions.length > 0 ? (
+          ) : visibleSessions.length > 0 ? (
             <div className="space-y-4">
-              {sessions.map((session) => (
+              {visibleSessions.map((session) => (
                 <div key={session.id} className="block bg-white rounded-lg p-6 shadow-sm border border-gray-200 hover:shadow-md transition-shadow cursor-pointer">
                   <div className="flex justify-between items-start mb-3">
                     <div>
-                      <Link href={`/activity/details?sessionId=${session.id}`} className="text-lg font-medium text-gray-900 hover:underline">
+                      <Link href={{ pathname: '/activity/details', query: meetingsOnly ? { sessionId: session.id, from: 'meetings' } : { sessionId: session.id } }} className="text-lg font-medium text-gray-900 hover:underline">
                         {session.title || `Conversation - ${new Date(session.started_at * 1000).toLocaleDateString()}`}
                       </Link>
                       <div className="text-sm text-gray-500">
@@ -101,24 +106,33 @@ export default function ActivityPage() {
                       {deletingId === session.id ? 'Deleting...' : 'Delete'}
                     </button>
                   </div>
-                  <span className={`capitalize inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${session.session_type === 'listen' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
+                  <ConversationCosts session={session} />
+                  {!meetingsOnly && <span className={`capitalize inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${session.session_type === 'listen' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'}`}>
                     {session.session_type || 'ask'}
-                  </span>
+                  </span>}
                 </div>
               ))}
             </div>
           ) : (
             <div className="text-center bg-white rounded-lg p-12">
               <p className="text-gray-500 mb-4">
-                No conversations yet. Start a conversation in the desktop app to see your activity here.
+                {meetingsOnly ? 'No meeting notes yet. Use Listen in Glass to record your first meeting.' : 'No conversations yet. Start a conversation in the desktop app to see your activity here.'}
               </p>
-              <div className="text-sm text-gray-400">
+              {!meetingsOnly && <div className="text-sm text-gray-400">
                 💡 Tip: Use the desktop app to have AI-powered conversations that will appear here automatically.
-              </div>
+              </div>}
             </div>
           )}
         </div>
       </div>
     </div>
   )
-} 
+}
+
+export default function ActivityPage() {
+  return (
+    <Suspense fallback={<p className="p-8 text-gray-600">Loading...</p>}>
+      <ActivityList />
+    </Suspense>
+  )
+}

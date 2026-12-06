@@ -107,6 +107,7 @@ ${recentConversation}
                 await sessionRepository.touch(this.currentSessionId);
             }
 
+            const requestSessionId = this.currentSessionId;
             const modelInfo = await modelStateService.getCurrentModelInfo('summary');
             if (!modelInfo || !modelInfo.apiKey) {
                 throw new Error('AI model or API key is not configured.');
@@ -116,7 +117,7 @@ ${recentConversation}
             const messages = [
                 {
                     role: 'system',
-                    content: systemPrompt,
+                    content: await require('../../settings/settingsService').applySelectedPreset(systemPrompt),
                 },
                 {
                     role: 'user',
@@ -157,6 +158,9 @@ Keep all points concise and build upon previous analysis if provided.`,
 
             const completion = await llm.chat(messages);
 
+            if (modelInfo.provider === 'openai') {
+                require('../../common/services/openaiUsage').recordText(requestSessionId, modelInfo.model, 'summary', completion.raw?.usage);
+            }
             const responseText = completion.content;
             console.log(`✅ Analysis response received: ${responseText}`);
             const structuredData = this.parseResponseText(responseText, this.previousAnalysisResult);

@@ -161,8 +161,8 @@ export default function PersonalizePage() {
         <div className="px-8 pt-8 pb-6">
           <div className="flex justify-between items-start">
             <div>
-              <p className="text-sm text-gray-500 mb-2">Presets</p>
-              <h1 className="text-3xl font-bold text-gray-900">Personalize</h1>
+              <h1 className="text-3xl font-bold text-gray-900">Prompt presets</h1>
+              <p className="mt-2 max-w-xl text-sm text-gray-600">Give Glass instructions for meeting summaries and Ask, such as “List each decision, its owner, and its deadline.” Create a preset or duplicate a built-in one, then select it under My Presets in the Glass menu.</p>
             </div>
             <div className="flex gap-2">
               <button

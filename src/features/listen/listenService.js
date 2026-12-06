@@ -149,6 +149,7 @@ class ListenService {
             }
             
             this.currentSessionId = await sessionRepository.getOrCreateActive('listen');
+            this.sttService.sessionId = this.currentSessionId;
             console.log(`[DB] New listen session ensured: ${this.currentSessionId}`);
 
             // Set session ID for summary service

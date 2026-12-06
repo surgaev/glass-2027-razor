@@ -73,6 +73,13 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
     let ready = false;
     let closing = false;
     let bufferedBytes = 0;
+    // Count each participant's actual transmitted PCM separately. Live also receives silence.
+    let liveBytes = 0;
+    function flushLiveUsage() {
+      if (!liveBytes) return;
+      require('../../services/openaiUsage').recordAudio(config.sessionId, model, liveBytes / 48000);
+      liveBytes = 0;
+    }
     let silenceMs = 0;
     let heardSpeech = false;
     let outstanding = 0;
@@ -100,6 +107,9 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
         send({ type: 'input_audio_buffer.append', audio: Buffer.alloc(4800 - bufferedBytes).toString('base64') });
       }
       send({ type: 'input_audio_buffer.commit' });
+      const committedBytes = Math.max(bufferedBytes, 4800);
+      if (model === 'gpt-live-transcribe') liveBytes += committedBytes - bufferedBytes;
+      else require('../../services/openaiUsage').recordAudio(config.sessionId, model, committedBytes / 48000);
       outstanding++;
       bufferedBytes = 0;
       silenceMs = 0;
@@ -115,6 +125,10 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
         heardSpeech ||= speech;
         silenceMs = speech ? 0 : silenceMs + pcm.length / 48;
         send({ type: 'input_audio_buffer.append', audio });
+        if (model === 'gpt-live-transcribe') {
+          liveBytes += pcm.length;
+          if (liveBytes >= 48000 * 5) flushLiveUsage();
+        }
         bufferedBytes += pcm.length;
         if ((heardSpeech && silenceMs >= 700) || bufferedBytes >= 48000 * 15) {
           if (heardSpeech) commit();
@@ -192,6 +206,7 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
     };
     ws.onerror = event => fail(new Error(event.message || 'OpenAI WebSocket error'));
     ws.onclose = event => {
+      flushLiveUsage();
       clearTimeout(handshakeTimer);
       if (!ready) reject(new Error('OpenAI closed the connection before confirming the session'));
       if (ready && outstanding && !sessionError) {
@@ -335,6 +350,7 @@ function createStreamingLLM({ apiKey, model = 'gpt-4.1', temperature = 0.7, maxT
           messages,
           max_completion_tokens: maxTokens,
           stream: true,
+          ...(!usePortkey && { stream_options: { include_usage: true } }),
         }),
       });
 

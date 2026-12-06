@@ -133,6 +133,7 @@ class AskService {
             currentQuestion: '',
             currentResponse: '',
             showTextInput: true,
+            prefillText: '',
         };
         console.log('[AskService] Service instance created.');
     }
@@ -141,6 +142,21 @@ class AskService {
         const askWindow = getWindowPool()?.get('ask');
         if (askWindow && !askWindow.isDestroyed()) {
             askWindow.webContents.send('ask:stateUpdate', this.state);
+        }
+    }
+
+    // Most recent ❓-prefixed question from the Insights panel's accumulating
+    // question list (newest is unshifted to the front — see summaryService's
+    // parseResponseText). Returns '' if Listen hasn't produced one yet.
+    _getLastAccumulatedQuestion() {
+        try {
+            const listenService = require('../listen/listenService');
+            const actions = listenService.getCurrentSessionData?.()?.analysisData?.previousResult?.actions || [];
+            const latest = actions.find(a => a.startsWith('❓'));
+            return latest ? latest.replace(/^❓\s*/, '') : '';
+        } catch (err) {
+            console.warn('[AskService] Could not read last accumulated question:', err.message);
+            return '';
         }
     }
 
@@ -160,6 +176,7 @@ class AskService {
             this.state.showTextInput = !this.state.showTextInput;
             this._broadcastState();
         } else {
+            const wasHidden = !(askWindow && askWindow.isVisible());
             if (askWindow && askWindow.isVisible()) {
                 internalBridge.emit('window:requestVisibility', { name: 'ask', visible: false });
                 this.state.isVisible = false;
@@ -170,7 +187,14 @@ class AskService {
             }
             if (this.state.isVisible) {
                 this.state.showTextInput = true;
+                // Only prefill on a genuinely fresh open (not a re-show of an
+                // in-progress or already-answered question) — one-shot, so the
+                // next broadcast (streaming updates, etc.) doesn't resend it.
+                this.state.prefillText = (wasHidden && !this.state.currentQuestion && !this.state.currentResponse)
+                    ? this._getLastAccumulatedQuestion()
+                    : '';
                 this._broadcastState();
+                this.state.prefillText = '';
             }
         }
     }
@@ -255,8 +279,10 @@ class AskService {
             const conversationHistory = this._formatConversationForPrompt(conversationHistoryRaw);
             const languageDirective = 'Respond in Russian (русский язык), regardless of the language of the screenshot or conversation history.';
 
-            const systemPrompt = getSystemPrompt('pickle_glass_analysis', `${languageDirective}\n\n${conversationHistory}`, false);
+            const basePrompt = getSystemPrompt('pickle_glass_analysis', `${languageDirective}\n\n${conversationHistory}`, false);
 
+            const { applySelectedPreset } = require('../settings/settingsService');
+            const systemPrompt = await applySelectedPreset(basePrompt);
             const messages = [
                 { role: 'system', content: systemPrompt },
                 {
@@ -274,6 +300,12 @@ class AskService {
                 });
             }
             
+            const trackAcceptedRequest = () => {
+                if (modelInfo.provider !== 'openai') return;
+                const { recordText } = require('../common/services/openaiUsage');
+                const id = recordText(sessionId, modelInfo.model, 'ask', null);
+                return usage => recordText(sessionId, modelInfo.model, 'ask', usage, id);
+            };
             const streamingLLM = createStreamingLLM(modelInfo.provider, {
                 apiKey: modelInfo.apiKey,
                 model: modelInfo.model,
@@ -285,6 +317,7 @@ class AskService {
 
             try {
                 const response = await streamingLLM.streamChat(messages);
+                const usage = trackAcceptedRequest();
                 const askWin = getWindowPool()?.get('ask');
 
                 if (!askWin || askWin.isDestroyed()) {
@@ -299,7 +332,7 @@ class AskService {
                     reader.cancel(signal.reason).catch(() => { /* 이미 취소된 경우의 오류는 무시 */ });
                 });
 
-                await this._processStream(reader, askWin, sessionId, signal);
+                await this._processStream(reader, askWin, sessionId, signal, usage);
                 return { success: true };
 
             } catch (multimodalError) {
@@ -317,6 +350,7 @@ class AskService {
                     ];
 
                     const fallbackResponse = await streamingLLM.streamChat(textOnlyMessages);
+                    const usage = trackAcceptedRequest();
                     const askWin = getWindowPool()?.get('ask');
 
                     if (!askWin || askWin.isDestroyed()) {
@@ -331,7 +365,7 @@ class AskService {
                         fallbackReader.cancel(signal.reason).catch(() => {});
                     });
 
-                    await this._processStream(fallbackReader, askWin, sessionId, signal);
+                    await this._processStream(fallbackReader, askWin, sessionId, signal, usage);
                     return { success: true };
                 } else {
                     // 다른 종류의 에러이거나 스크린샷이 없었다면 그대로 throw
@@ -368,7 +402,7 @@ class AskService {
      * @returns {Promise<void>}
      * @private
      */
-    async _processStream(reader, askWin, sessionId, signal) {
+    async _processStream(reader, askWin, sessionId, signal, onUsage) {
         const decoder = new TextDecoder();
         let fullResponse = '';
         let lineBuffer = '';
@@ -401,7 +435,8 @@ class AskService {
                         }
                         try {
                             const json = JSON.parse(data);
-                            const token = json.choices[0]?.delta?.content || '';
+                            if (json.usage) onUsage?.(json.usage);
+                            const token = json.choices?.[0]?.delta?.content || '';
                             if (token) {
                                 fullResponse += token;
                                 this.state.currentResponse = fullResponse;

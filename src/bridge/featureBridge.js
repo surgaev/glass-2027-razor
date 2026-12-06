@@ -17,6 +17,8 @@ module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
     // Settings Service
+    ipcMain.handle('settings:get-selected-preset', () => settingsService.getSelectedPresetId());
+    ipcMain.handle('settings:set-selected-preset', (_, id) => settingsService.setSelectedPresetId(id));
     ipcMain.handle('settings:getPresets', async () => await settingsService.getPresets());
     ipcMain.handle('settings:get-auto-update', async () => await settingsService.getAutoUpdateSetting());
     ipcMain.handle('settings:get-font-size', () => settingsService.getAskResponseFontSize());
@@ -52,8 +54,6 @@ module.exports = {
 
     // User/Auth
     ipcMain.handle('get-current-user', () => authService.getCurrentUser());
-    ipcMain.handle('start-firebase-auth', async () => await authService.startFirebaseAuthFlow());
-    ipcMain.handle('firebase-logout', async () => await authService.signOut());
 
     // App
     ipcMain.handle('quit-application', () => app.quit());

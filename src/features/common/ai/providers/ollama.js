@@ -249,7 +249,7 @@ function createStreamingLLM({
             // Streaming requests have priority over queued requests
             return await requestQueue.addStreamingRequest(async () => {
                 try {
-                    const response = await fetch(`${baseUrl}/api/chat`, {
+                    const response = await globalThis.fetch(`${baseUrl}/api/chat`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -270,58 +270,33 @@ function createStreamingLLM({
 
                     console.log('[Ollama Provider] Got streaming response');
 
-                    const stream = new ReadableStream({
-                        async start(controller) {
-                            let buffer = '';
-
-                            try {
-                                response.body.on('data', (chunk) => {
-                                    buffer += chunk.toString();
-                                    const lines = buffer.split('\n');
-                                    buffer = lines.pop() || '';
-
-                                    for (const line of lines) {
-                                        if (line.trim() === '') continue;
-                                        
-                                        try {
-                                            const data = JSON.parse(line);
-                                            
-                                            if (data.message?.content) {
-                                                const sseData = JSON.stringify({
-                                                    choices: [{
-                                                        delta: {
-                                                            content: data.message.content
-                                                        }
-                                                    }]
-                                                });
-                                                controller.enqueue(new TextEncoder().encode(`data: ${sseData}\n\n`));
-                                            }
-                                            
-                                            if (data.done) {
-                                                controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
-                                            }
-                                        } catch (e) {
-                                            console.error('[Ollama Provider] Failed to parse chunk:', e);
-                                        }
-                                    }
-                                });
-
-                                response.body.on('end', () => {
-                                    controller.close();
-                                    console.log('[Ollama Provider] Streaming completed');
-                                });
-
-                                response.body.on('error', (error) => {
-                                    console.error('[Ollama Provider] Streaming error:', error);
-                                    controller.error(error);
-                                });
-                                
-                            } catch (error) {
-                                console.error('[Ollama Provider] Streaming setup error:', error);
-                                controller.error(error);
-                            }
+                    // Web Streams propagate reader cancellation to the HTTP body. The
+                    // pipeline owns completion, including when a new Ask replaces this one.
+                    let pending = '';
+                    function emitLine(line, controller) {
+                        if (!line.trim()) return;
+                        const data = JSON.parse(line);
+                        if (data.error) throw new Error(data.error);
+                        if (data.message?.content) {
+                            const delta = { choices: [{ delta: { content: data.message.content } }] };
+                            controller.enqueue(`data: ${JSON.stringify(delta)}\n\n`);
                         }
-                    });
+                        if (data.done) controller.enqueue('data: [DONE]\n\n');
+                    }
+
+                    const stream = response.body
+                        .pipeThrough(new TextDecoderStream())
+                        .pipeThrough(new TransformStream({
+                            transform(text, controller) {
+                                const lines = (pending + text).split('\n');
+                                pending = lines.pop();
+                                for (const line of lines) emitLine(line, controller);
+                            },
+                            flush(controller) {
+                                emitLine(pending, controller);
+                            }
+                        }))
+                        .pipeThrough(new TextEncoderStream());
 
                     return {
                         ok: true,

@@ -208,6 +208,11 @@ class SQLiteClient {
 
     async initTables() {
         await this.synchronizeSchema();
+        this.db.exec(`
+            INSERT OR IGNORE INTO usage_tracking (id, started_at) VALUES (1, unixepoch());
+            CREATE INDEX IF NOT EXISTS idx_openai_usage_session ON openai_usage(session_id);
+            CREATE INDEX IF NOT EXISTS idx_openai_usage_time ON openai_usage(incurred_at);
+        `);
         this.initDefaultData();
     }
 
