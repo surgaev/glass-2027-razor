@@ -18,7 +18,14 @@ Use **Ask** to ask a question about the conversation or what is on screen. In th
 
 ### Option A — download the pre-built app (fastest)
 
-⚡️ Download the latest **Glass 2027 Razor** build for macOS (Intel + Apple Silicon universal binary) from [**Releases**](https://github.com/surgaev/glass-2027-razor/releases/latest) — grab the `.dmg`.
+Choose a universal macOS DMG for Apple Silicon or Intel from [Releases](https://github.com/surgaev/glass-2027-razor/releases/latest).
+
+| Download | Choose it when |
+| --- | --- |
+| **With-Whisper** | You want offline speech recognition on a fresh Mac. Includes the engine, Whisper Large v3 Turbo Q5 and Silero VAD. |
+| **Lite** | You already have Whisper, prefer cloud transcription, or want a smaller download. Glass can reuse your local engine and its cached models. |
+
+Both editions offer **Set up local AI** as the primary first-run action. Gemma 4 E4B is an optional download through Ollama for local summaries and Ask without API fees. Existing model selections are preserved on upgrade.
 
 > **This build is unsigned** (no Apple Developer certificate — see [Choosing an OpenAI model, topping up...](#choosing-an-openai-model-topping-up-and-tracking-spend) above for why that's a real recurring cost, not a one-time thing worth passing on for a personal fork). macOS Gatekeeper will refuse to open it with "Glass 2027 Razor is damaged and can't be opened" or similar. To run it anyway:
 > 1. Move `Glass 2027 Razor.app` to `/Applications`.
@@ -28,6 +35,18 @@ Use **Ask** to ask a question about the conversation or what is on screen. In th
 ### Option B — build this fork from source
 
 Building from source gets you this fork's exact code (including all the fixes in [This Fork's Changes](#this-forks-changes) below) rather than whatever binary happens to be attached to the latest release — useful if you want to modify something, or just don't want to trust a downloaded binary.
+
+To package both macOS editions from a clean checkout, build the web dashboard and renderers, then use Electron Builder to generate an unsigned universal app. Install both architectures of native dependencies before packaging. The offline payload needs CMake, Xcode command line tools and the pinned whisper.cpp sources.
+
+```bash
+npm run build:all
+CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dir --universal --publish never
+git clone --depth 1 --branch v1.9.6 https://github.com/ggml-org/whisper.cpp.git /tmp/glass-whisper-v1.9.6
+scripts/build-whisper-macos.sh /tmp/glass-whisper-v1.9.6 dist/whisper-payload
+scripts/make-macos-dmgs.sh "dist/mac-universal/Glass 2027 Razor.app" dist/whisper-payload dist/releases
+```
+
+The payload builder verifies the SHA-256 of Turbo and Silero and reuses matching files in your Glass cache. The image builder creates and verifies two ad hoc signed DMGs.
 
 #### Prerequisites
 
@@ -112,11 +131,7 @@ For the optional Portkey gateway, set `PORTKEY_API_KEY` in the environment that 
 
 ### Setting up local Whisper + VAD from scratch
 
-1. **Install the `whisper-cli` binary** (Glass looks for it on `PATH` before trying to auto-install its own copy):
-   ```bash
-   brew install whisper-cpp
-   ```
-2. In Settings, enable Whisper. Its default model is Large v3 Turbo (Q5, 574 MB). Glass downloads the selected model and Silero VAD on first use.
+With the **With-Whisper** DMG, the engine and default speech files run directly from Glass. In **Lite**, install the engine with `brew install whisper.cpp` if needed. Enable Whisper in Settings. Glass reuses matching Turbo and Silero files in `~/.glass/whisper/models` and downloads missing files when requested.
 
 **What's automatic vs. what you configure yourself:** every code-level fix and tuning value described above (VAD thresholds, pause-based chunking, sample-rate fix, hallucination blocklist, `gpt-live-transcribe` model, shorter Insights prompt, accumulating question list, font-size setting) is baked into the source and applies the moment you build this fork — nothing to set up for those. What is **not** part of the repo, and still needs to be done per-installation, is provider selection and API keys: which LLM/STT provider is active (OpenAI / Ollama / Whisper) and any API keys live in Glass's local app-data SQLite database (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` on macOS), not in git. Pick your provider and enter your key(s) in Settings after building.
 
@@ -176,7 +191,7 @@ Bug reports and feature requests: [Issues](https://github.com/surgaev/glass-2027
 
 ### Вариант A — скачать готовую сборку (быстрее всего)
 
-⚡️ Скачай последнюю сборку **Glass 2027 Razor** для macOS (универсальный бинарник Intel + Apple Silicon) со страницы [**Releases**](https://github.com/surgaev/glass-2027-razor/releases/latest) — файл `.dmg`.
+В [Releases](https://github.com/surgaev/glass-2027-razor/releases/latest) есть два универсальных DMG для Apple Silicon и Intel. **With-Whisper** содержит движок, Whisper Large v3 Turbo Q5 и Silero VAD для офлайн-распознавания. **Lite** подойдёт, если Whisper уже установлен, нужен меньший файл или используется облачное распознавание. В обеих версиях кнопка **Set up local AI** открывает мастер. Установка Gemma 4 E4B через Ollama для резюме и Ask остаётся добровольной.
 
 > **Эта сборка без цифровой подписи** (нет сертификата Apple Developer — см. раздел про OpenAI выше насчёт того, почему платные подписки не одноразовая история для личного форка). macOS Gatekeeper откажется её открывать с сообщением вроде "Glass 2027 Razor повреждено и не может быть открыто". Чтобы всё же запустить:
 > 1. Перетащи `Glass 2027 Razor.app` в `/Applications`.
@@ -268,11 +283,7 @@ UQC_0QGpF97iaG2i_bQLLW2WiaGGj0xKY5ooiTeAPI3KNUix
 
 ### Настройка локального Whisper + VAD с нуля
 
-1. **Установи бинарник `whisper-cli`** (Glass сначала ищет его в `PATH`, и только потом пытается поставить свою копию сам):
-   ```bash
-   brew install whisper-cpp
-   ```
-2. В Settings включи Whisper. По умолчанию выбрана модель Large v3 Turbo (Q5, 574 МБ). При первом использовании Glass скачает выбранную модель и Silero VAD.
+В **With-Whisper** движок и модели для речи уже входят в приложение. В **Lite** при необходимости установи движок командой `brew install whisper.cpp` и включи Whisper в Settings. Glass использует имеющиеся файлы Turbo и Silero в `~/.glass/whisper/models` и при настройке скачивает недостающие.
 
 **Что подтягивается автоматически, а что нужно настроить самому:** все правки и калибровка на уровне кода, описанные выше (пороги VAD, нарезка по паузам, фикс частоты дискретизации, чёрный список галлюцинаций, модель `gpt-live-transcribe`, укороченный промпт Insights, накапливающийся список вопросов, настройка размера шрифта) — уже зашиты в исходный код и применяются сразу, как только соберёшь этот форк — тут ничего дополнительно настраивать не нужно. А вот что **не входит** в репозиторий и всё равно нужно сделать самому на каждой установке — это выбор провайдера и API-ключи: какой LLM/STT провайдер активен (OpenAI / Ollama / Whisper) и сами ключи хранятся в локальной SQLite-базе данных приложения Glass (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` на macOS), а не в git. Выбери провайдера и введи ключ(и) в Settings после сборки.
 
