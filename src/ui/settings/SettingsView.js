@@ -245,7 +245,28 @@ export class SettingsView extends LitElement {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            width: 100%;
+            box-sizing: border-box;
             margin-bottom: 4px;
+            padding: 4px;
+            border: 0;
+            border-radius: 3px;
+            background: transparent;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .preset-header:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .preset-header span {
+            cursor: inherit;
+        }
+
+        .preset-header:focus-visible {
+            outline: 1px solid white;
+            outline-offset: -1px;
         }
 
         .preset-title {
@@ -263,14 +284,6 @@ export class SettingsView extends LitElement {
         .preset-toggle {
             font-size: 10px;
             color: rgba(255, 255, 255, 0.6);
-            cursor: pointer;
-            padding: 2px 4px;
-            border-radius: 2px;
-            transition: background-color 0.15s ease;
-        }
-
-        .preset-toggle:hover {
-            background: rgba(255, 255, 255, 0.1);
         }
 
         .preset-list {
@@ -1365,18 +1378,19 @@ export class SettingsView extends LitElement {
                 </div>
 
                 <div class="preset-section">
-                    <div class="preset-header">
+                    <button type="button" class="preset-header" aria-expanded=${this.showPresets ? 'true' : 'false'}
+                            aria-controls="preset-list" @click=${this.togglePresets}>
                         <span class="preset-title">
                             My Presets
                             <span class="preset-count">(${this.presets.length})</span>
                         </span>
-                        <span class="preset-toggle" @click=${this.togglePresets}>
+                        <span class="preset-toggle" aria-hidden="true">
                             ${this.showPresets ? '▼' : '▶'}
                         </span>
-                    </div>
+                    </button>
                     
                     ${this.presetError ? html`<p role="alert">${this.presetError}</p>` : ''}
-                    <div class="preset-list ${this.showPresets ? '' : 'hidden'}">
+                    <div id="preset-list" class="preset-list ${this.showPresets ? '' : 'hidden'}">
                         ${this.presets.length === 0 ? html`
                             <div class="no-presets-message">
                                 No presets available.<br>

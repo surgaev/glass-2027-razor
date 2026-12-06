@@ -4,12 +4,11 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { useState, createElement, useEffect, useMemo, useCallback, memo } from 'react';
-import { Search, Activity, HelpCircle, Download, ChevronDown, User, Shield, Database, CreditCard, LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 const ANIMATION_DURATION = {
     SIDEBAR: 500,
     TEXT: 300,
-    SUBMENU: 500,
     ICON_HOVER: 200,
     COLOR_TRANSITION: 200,
     HOVER_SCALE: 200,
@@ -26,7 +25,6 @@ const ANIMATION_DELAYS = {
     BASE: 0,
     INCREMENT: 50,
     TEXT_BASE: 250,
-    SUBMENU_INCREMENT: 30,
 } as const;
 
 interface NavigationItem {
@@ -35,17 +33,14 @@ interface NavigationItem {
     action?: () => void;
     icon: LucideIcon | string;
     isLucide: boolean;
-    hasSubmenu?: boolean;
     ariaLabel?: string;
 }
 
-interface SubmenuItem {
-    name: string;
-    href: string;
-    icon: LucideIcon | string;
-    isLucide: boolean;
-    ariaLabel?: string;
-}
+const settingsLinks = [
+    { name: 'Personal Profile', href: '/settings', icon: '/user.svg' },
+    { name: 'Data & privacy', href: '/settings/privacy', icon: '/privacy.svg' },
+    { name: 'API usage', href: '/settings/usage', icon: '/credit-card.svg' },
+];
 
 interface SidebarProps {
     isCollapsed: boolean;
@@ -55,7 +50,6 @@ interface SidebarProps {
 
 interface AnimationStyles {
     text: React.CSSProperties;
-    submenu: React.CSSProperties;
     sidebarContainer: React.CSSProperties;
     textContainer: React.CSSProperties;
 }
@@ -76,16 +70,6 @@ const useAnimationStyles = (isCollapsed: boolean) => {
             transitionDelay: `${delay}ms`,
             opacity: isCollapsed ? 0 : 1,
             pointerEvents: isCollapsed ? 'none' : 'auto',
-        }),
-        [isCollapsed]
-    );
-
-    const getSubmenuAnimationStyle = useCallback(
-        (isExpanded: boolean): React.CSSProperties => ({
-            willChange: 'opacity, max-height',
-            transition: `all ${ANIMATION_DURATION.SUBMENU}ms cubic-bezier(0.25, 0.46, 0.45, 0.94)`,
-            maxHeight: isCollapsed || !isExpanded ? '0px' : '400px',
-            opacity: isCollapsed || !isExpanded ? 0 : 1,
         }),
         [isCollapsed]
     );
@@ -120,7 +104,6 @@ const useAnimationStyles = (isCollapsed: boolean) => {
     return {
         isAnimating,
         getTextAnimationStyle,
-        getSubmenuAnimationStyle,
         sidebarContainerStyle,
         getTextContainerStyle,
         getUniformTextStyle,
@@ -144,16 +127,9 @@ IconComponent.displayName = 'IconComponent';
 
 const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps) => {
     const pathname = usePathname();
-    const [isSettingsExpanded, setIsSettingsExpanded] = useState(pathname.startsWith('/settings'));
 
-    const { isAnimating, getTextAnimationStyle, getSubmenuAnimationStyle, sidebarContainerStyle, getTextContainerStyle, getUniformTextStyle } =
+    const { isAnimating, getTextAnimationStyle, sidebarContainerStyle, getTextContainerStyle, getUniformTextStyle } =
         useAnimationStyles(isCollapsed);
-
-    useEffect(() => {
-        if (pathname.startsWith('/settings')) {
-            setIsSettingsExpanded(true);
-        }
-    }, [pathname]);
 
     const navigation = useMemo<NavigationItem[]>(
         () => [
@@ -178,25 +154,8 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 isLucide: false,
                 ariaLabel: 'Edit instructions for summaries and Ask',
             },
-            {
-                name: 'Settings',
-                href: '/settings',
-                icon: '/setting.svg',
-                isLucide: false,
-                hasSubmenu: true,
-                ariaLabel: 'Settings menu',
-            },
         ],
         [onSearchClick]
-    );
-
-    const settingsSubmenu = useMemo<SubmenuItem[]>(
-        () => [
-            { name: 'Personal Profile', href: '/settings', icon: '/user.svg', isLucide: false, ariaLabel: 'Personal profile settings' },
-            { name: 'Data & privacy', href: '/settings/privacy', icon: '/privacy.svg', isLucide: false, ariaLabel: 'Data and privacy settings' },
-            { name: 'API usage', href: '/settings/usage', icon: '/credit-card.svg', isLucide: false, ariaLabel: 'API usage and balances' },
-        ],
-        []
     );
 
     const bottomItems = useMemo(
@@ -222,12 +181,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
     const toggleSidebar = useCallback(() => {
         onToggle(!isCollapsed);
     }, [isCollapsed, onToggle]);
-
-    const toggleSettings = useCallback(() => {
-        if (!pathname.startsWith('/settings')) {
-            setIsSettingsExpanded(prev => !prev);
-        }
-    }, [pathname]);
 
     const handleKeyDown = useCallback((event: React.KeyboardEvent, action?: () => void) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -275,84 +228,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 );
             }
 
-            if (item.hasSubmenu) {
-                return (
-                    <li key={item.name}>
-                        <button
-                            onClick={toggleSettings}
-                            onKeyDown={e => handleKeyDown(e, toggleSettings)}
-                            className={`${baseButtonClasses} ${getStateClasses(isActive)}`}
-                            title={isCollapsed ? item.name : undefined}
-                            aria-label={item.ariaLabel || item.name}
-                            aria-expanded={isSettingsExpanded}
-                            aria-controls="settings-submenu"
-                            style={{ willChange: 'background-color, color' }}
-                        >
-                            <div className="shrink-0 flex items-center justify-center w-5 h-5">
-                                <IconComponent icon={item.icon} isLucide={item.isLucide} alt={`${item.name} icon`} />
-                            </div>
-
-                            <div className="ml-[12px] overflow-hidden flex items-center" style={getTextContainerStyle()}>
-                                <span className="flex-1 text-left" style={getUniformTextStyle()}>
-                                    {item.name}
-                                </span>
-                                <ChevronDown
-                                    className="h-3 w-3 ml-1.5 shrink-0"
-                                    aria-hidden="true"
-                                    style={{
-                                        willChange: 'transform, opacity',
-                                        transition: `all ${ANIMATION_DURATION.HOVER_SCALE}ms cubic-bezier(0.4, 0, 0.2, 1)`,
-                                        transform: `rotate(${isSettingsExpanded ? 180 : 0}deg) ${isCollapsed ? 'scale(0)' : 'scale(1)'}`,
-                                        opacity: isCollapsed ? 0 : 1,
-                                    }}
-                                />
-                            </div>
-                        </button>
-
-                        <div
-                            id="settings-submenu"
-                            className="overflow-hidden"
-                            style={getSubmenuAnimationStyle(isSettingsExpanded)}
-                            role="region"
-                            aria-labelledby="settings-button"
-                        >
-                            <ul className="mt-[4px] space-y-0 pl-[22px]" role="menu">
-                                {settingsSubmenu.map((subItem, subIndex) => (
-                                    <li key={subItem.name} role="none">
-                                        <Link
-                                            href={subItem.href}
-                                            className={`
-                                  group flex items-center rounded-lg px-[12px] py-[8px] text-[13px] gap-x-[9px]
-                      focus:outline-none
-                                  ${
-                                      pathname === subItem.href
-                                          ? 'bg-subtle-active-bg text-[#282828]'
-                                          : 'text-[#282828] hover:text-[#282828] hover:bg-[#f7f7f7]'
-                                  }
-                      transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out
-                                `}
-                                            style={{
-                                                willChange: 'background-color, color',
-                                            }}
-                                            role="menuitem"
-                                            aria-label={subItem.ariaLabel || subItem.name}
-                                        >
-                                            <IconComponent
-                                                icon={subItem.icon}
-                                                isLucide={subItem.isLucide}
-                                                alt={`${subItem.name} icon`}
-                                                className="h-4 w-4 shrink-0"
-                                            />
-                                            <span className="whitespace-nowrap">{subItem.name}</span>
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    </li>
-                );
-            }
-
             return (
                 <li key={item.name}>
                     <Link
@@ -384,13 +259,9 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
         [
             pathname,
             isCollapsed,
-            isSettingsExpanded,
-            toggleSettings,
             handleKeyDown,
             getUniformTextStyle,
             getTextContainerStyle,
-            getSubmenuAnimationStyle,
-            settingsSubmenu,
         ]
     );
 
@@ -422,11 +293,30 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 )}
             </header>
 
-            <nav className="flex flex-1 flex-col pt-8" role="navigation" aria-label="Main menu">
+            <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-8" role="navigation" aria-label="Main menu">
                 <ul role="list" className="flex flex-1 flex-col">
                     <li>
                         <ul role="list" className="">
                             {navigation.map(renderNavigationItem)}
+                            <li className="mt-4 border-t border-gray-200 pt-3">
+                                <h2 id="sidebar-settings" className={isCollapsed ? 'sr-only' : 'mb-1 px-3 text-xs font-semibold text-gray-600'}>
+                                    Settings
+                                </h2>
+                                <ul aria-labelledby="sidebar-settings" className={isCollapsed ? '' : 'ml-3 border-l border-gray-200 pl-1'}>
+                                    {settingsLinks.map(item => (
+                                        <li key={item.href}>
+                                            <Link href={item.href}
+                                                aria-current={pathname === item.href ? 'page' : undefined}
+                                                aria-label={item.name}
+                                                title={isCollapsed ? item.name : undefined}
+                                                className={`flex items-center rounded-md py-2 text-[13px] text-gray-800 hover:bg-gray-100 aria-[current=page]:bg-gray-100 focus-visible:outline focus-visible:outline-2 ${isCollapsed ? 'justify-center' : 'gap-2 px-3'}`}>
+                                                <Image src={item.icon} alt="" width={16} height={16} className="shrink-0" />
+                                                {!isCollapsed && <span>{item.name}</span>}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </li>
                         </ul>
                     </li>
                 </ul>
