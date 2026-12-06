@@ -7,8 +7,10 @@ output=${3:?Pass the DMG output directory}
 name='Glass 2027 Razor.app'
 [[ "$(basename "$app")" == "$name" && ! -e "$app/Contents/Resources/whisper" ]]
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/Glass 2027 Razor"
-lipo -verify_arch arm64 x86_64 "$payload/bin/whisper-cli"
+for cpu in arm64 x86_64; do
+    lipo -verify_arch "$cpu" "$app/Contents/MacOS/Glass 2027 Razor"
+    lipo -verify_arch "$cpu" "$payload/bin/whisper-cli"
+done
 (cd "$payload/models" && shasum -a 256 -c <<'HASHES'
 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2  whisper-large-v3-turbo-q5_0.bin
 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987  ggml-silero-v6.2.0.bin
