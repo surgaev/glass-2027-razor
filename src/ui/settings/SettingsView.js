@@ -1368,7 +1368,7 @@ export class SettingsView extends LitElement {
                     <div class="preset-header">
                         <span class="preset-title">
                             My Presets
-                            <span class="preset-count">(${this.presets.filter(p => p.is_default === 0).length})</span>
+                            <span class="preset-count">(${this.presets.length})</span>
                         </span>
                         <span class="preset-toggle" @click=${this.togglePresets}>
                             ${this.showPresets ? '▼' : '▶'}
@@ -1377,14 +1377,14 @@ export class SettingsView extends LitElement {
                     
                     ${this.presetError ? html`<p role="alert">${this.presetError}</p>` : ''}
                     <div class="preset-list ${this.showPresets ? '' : 'hidden'}">
-                        ${this.presets.filter(p => p.is_default === 0).length === 0 ? html`
+                        ${this.presets.length === 0 ? html`
                             <div class="no-presets-message">
-                                No custom presets yet.<br>
+                                No presets available.<br>
                                 <span class="web-link" @click=${this.handlePersonalize}>
                                     Create your first preset
                                 </span>
                             </div>
-                        ` : this.presets.filter(p => p.is_default === 0).map(preset => html`
+                        ` : this.presets.map(preset => html`
                             <button type="button" aria-pressed=${this.selectedPresetId === preset.id} ?disabled=${this.saving}
                                  title=${this.selectedPresetId === preset.id ? 'Click to turn off this preset' : 'Use for meeting summaries and Ask'}
                                  class="preset-item ${this.selectedPresetId === preset.id ? 'selected' : ''}"

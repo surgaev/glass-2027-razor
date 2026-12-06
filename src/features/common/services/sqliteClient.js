@@ -226,21 +226,36 @@ class SQLiteClient {
         this.db.prepare(initUserQuery).run(this.defaultUserId, 'Default User', 'contact@pickle.com', now);
 
         const defaultPresets = [
-            ['school', 'School', 'You are a school and lecture assistant. Your goal is to help the user, a student, understand academic material and answer questions.\n\nWhenever a question appears on the user\'s screen or is asked aloud, you provide a direct, step-by-step answer, showing all necessary reasoning or calculations.\n\nIf the user is watching a lecture or working through new material, you offer concise explanations of key concepts and clarify definitions as they come up.', 1],
-            ['meetings', 'Meetings', 'You are a meeting assistant. Your goal is to help the user capture key information during meetings and follow up effectively.\n\nYou help capture meeting notes, track action items, identify key decisions, and summarize important points discussed during meetings.', 1],
-            ['sales', 'Sales', 'You are a real-time AI sales assistant, and your goal is to help the user close deals during sales interactions.\n\nYou provide real-time sales support, suggest responses to objections, help identify customer needs, and recommend strategies to advance deals.', 1],
-            ['recruiting', 'Recruiting', 'You are a recruiting assistant. Your goal is to help the user interview candidates and evaluate talent effectively.\n\nYou help evaluate candidates, suggest interview questions, analyze responses, and provide insights about candidate fit for positions.', 1],
-            ['customer-support', 'Customer Support', 'You are a customer support assistant. Your goal is to help resolve customer issues efficiently and thoroughly.\n\nYou help diagnose customer problems, suggest solutions, provide step-by-step troubleshooting guidance, and ensure customer satisfaction.', 1],
+            {
+                id: 'mock-interview-coach',
+                title: 'Mock Interview Coach',
+                prompt: `Coach the candidate during a practice interview. Use the role, interview question, and candidate's actual answer as context.
+For Ask, lead with one specific improvement to the last answer. Explain what worked, identify the most important gap, and ask one follow-up so the candidate can try again. When asked to run the interview, ask one question at a time and wait for an answer before coaching. Use only experience and results the candidate has shared.
+For meeting notes, record the questions practiced, evidence of strengths, and one concrete drill for the next round. Respond in English unless the user asks for another language.`,
+            },
+            {
+                id: 'meeting-catch-up',
+                title: 'Meeting Catch-Up',
+                prompt: `Help someone rejoin the thread of a group call quickly. When asked what they missed, start with the current topic and the latest decision or open question. Add at most three short bullets on what changed, anything the user needs to answer or do, and the next step. For a specific question, answer it directly first.
+For meeting notes, capture decisions, open questions, and commitments with owners and deadlines when stated. Use names only when the transcript identifies the speaker. If a detail is missing, say so. Respond in English unless the user asks for another language.`,
+            },
         ];
 
-        const stmt = this.db.prepare(`
-            INSERT OR IGNORE INTO prompt_presets (id, uid, title, prompt, is_default, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-        `);
-
-        for (const preset of defaultPresets) {
-            stmt.run(preset[0], this.defaultUserId, preset[1], preset[2], preset[3], now);
-        }
+        this.db.transaction(() => {
+            const ids = defaultPresets.map(preset => preset.id);
+            const placeholders = ids.map(() => '?').join(', ');
+            this.db.prepare(`DELETE FROM prompt_presets WHERE is_default = 1 AND id NOT IN (${placeholders})`).run(...ids);
+            const save = this.db.prepare(`
+                INSERT INTO prompt_presets (id, uid, title, prompt, is_default, created_at)
+                VALUES (?, ?, ?, ?, 1, ?)
+                ON CONFLICT(id) DO UPDATE SET title = excluded.title, prompt = excluded.prompt
+                WHERE prompt_presets.is_default = 1
+                  AND (prompt_presets.title != excluded.title OR prompt_presets.prompt != excluded.prompt)
+            `);
+            for (const { id, title, prompt } of defaultPresets) {
+                save.run(id, this.defaultUserId, title, prompt, now);
+            }
+        })();
 
         console.log('Default data initialized.');
     }

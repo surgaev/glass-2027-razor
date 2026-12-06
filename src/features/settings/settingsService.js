@@ -271,7 +271,7 @@ async function getSelectedPresetId() {
 }
 
 async function setSelectedPresetId(id) {
-    if (id !== null && !(await getPresets()).some(preset => !preset.is_default && preset.id === id)) {
+    if (id !== null && !(await getPresets()).some(preset => preset.id === id)) {
         throw new Error('This preset is no longer available.');
     }
     const result = await saveSettings({ selectedPresetId: id });
@@ -282,7 +282,7 @@ async function setSelectedPresetId(id) {
 async function applySelectedPreset(basePrompt) {
     const id = await getSelectedPresetId();
     if (!id) return basePrompt;
-    const preset = (await getPresets()).find(item => !item.is_default && item.id === id);
+    const preset = (await getPresets()).find(item => item.id === id);
     const instructions = preset?.prompt?.trim();
     if (!instructions) return basePrompt;
     return `${basePrompt}\n\nUser-selected instructions (preserve the required output format):\n${instructions}`;
