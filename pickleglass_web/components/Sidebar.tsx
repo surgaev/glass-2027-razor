@@ -1,11 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { useState, createElement, useEffect, useMemo, useCallback, memo } from 'react';
 import { Search, Activity, HelpCircle, Download, ChevronDown, User, Shield, Database, CreditCard, LucideIcon } from 'lucide-react';
-import { useAuth } from '@/utils/auth';
 
 const ANIMATION_DURATION = {
     SIDEBAR: 500,
@@ -20,7 +19,6 @@ const DIMENSIONS = {
     SIDEBAR_EXPANDED: 220,
     SIDEBAR_COLLAPSED: 64,
     ICON_SIZE: 18,
-    USER_AVATAR_SIZE: 32,
     HEADER_HEIGHT: 64,
 } as const;
 
@@ -146,9 +144,7 @@ IconComponent.displayName = 'IconComponent';
 
 const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps) => {
     const pathname = usePathname();
-    const router = useRouter();
     const [isSettingsExpanded, setIsSettingsExpanded] = useState(pathname.startsWith('/settings'));
-    const { user: userInfo, isLoading: authLoading } = useAuth();
 
     const { isAnimating, getTextAnimationStyle, getSubmenuAnimationStyle, sidebarContainerStyle, getTextContainerStyle, getUniformTextStyle } =
         useAnimationStyles(isCollapsed);
@@ -398,17 +394,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
         ]
     );
 
-    const getUserDisplayName = useCallback(() => {
-        if (authLoading) return 'Loading...';
-        return userInfo?.display_name || 'Local profile';
-    }, [userInfo, authLoading]);
-
-    const getUserInitial = useCallback(() => {
-        if (authLoading) return 'L';
-        return userInfo?.display_name ? userInfo.display_name.charAt(0).toUpperCase() : 'G';
-    }, [userInfo, authLoading]);
-
-
     return (
         <aside
             className={`flex h-full flex-col bg-white border-r py-3 px-2 border-[#e5e5e5] relative ${isCollapsed ? 'w-[60px]' : 'w-[220px]'}`}
@@ -502,43 +487,6 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                     ))}
                 </div>
 
-                <div className="mt-[0px] flex items-center w-full h-[1px] px-[4px] mt-[8px] mb-[8px]">
-                    <div className="w-full h-[1px] bg-[#d9d9d9]"></div>
-                </div>
-
-                <div
-                    className={`mt-[0px] flex items-center ${isCollapsed ? '' : 'gap-x-[10px]'}`}
-                    style={{
-                        padding: isCollapsed ? '6px 8px' : '6px 8px',
-                        justifyContent: isCollapsed ? 'flex-start' : 'flex-start',
-                        transition: `all ${ANIMATION_DURATION.SIDEBAR}ms cubic-bezier(0.4, 0, 0.2, 1)`,
-                    }}
-                    role="region"
-                    aria-label="User profile"
-                >
-                    <div
-                        className={`
-              h-[30px] w-[30px] rounded-full border border-[#8d8d8d] flex items-center justify-center text-[#282828] text-[13px] 
-              shrink-0 cursor-pointer transition-all duration-${ANIMATION_DURATION.ICON_HOVER} 
-              hover:bg-[#f7f7f7] focus:outline-none
-            `}
-                        title={getUserDisplayName()}
-                        style={{ willChange: 'background-color, transform' }}
-                        tabIndex={0}
-                        role="button"
-                        aria-label={`User: ${getUserDisplayName()}`}
-                        onClick={() => router.push('/settings')}
-                        onKeyDown={e => handleKeyDown(e, () => router.push('/settings'))}
-                    >
-                        {getUserInitial()}
-                    </div>
-
-                    <div className="ml-[0px] overflow-hidden" style={getTextContainerStyle()}>
-                        <span className="block text-[13px] leading-6 text-[#282828]" style={getUniformTextStyle()}>
-                            {getUserDisplayName()}
-                        </span>
-                    </div>
-                </div>
             </nav>
         </aside>
     );
