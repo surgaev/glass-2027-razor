@@ -101,10 +101,10 @@ This is a personal fork with fixes and improvements made while debugging local-f
 - **Fixed sample-rate mismatch** between the renderer's audio capture (24kHz) and the WAV header Whisper receives (was hardcoded to 16kHz) in `src/features/common/services/whisperService.js`.
 - **Fixed duplicate transcript lines** in the Listen UI — the OpenAI Whisper branch of `sttService.js` was sending every transcription to the renderer twice (once immediately, once again via the debounce/flush path).
 - **Migrated OpenAI Realtime STT (`src/features/common/ai/providers/openai.js`) from the deprecated Beta API to the GA API** (OpenAI retired the beta shape in May 2026) — new `session.update` event shape, no more `OpenAI-Beta` header, `?intent=transcription` query param restored.
-- **Fixed GPT-5.x LLM calls** — newer reasoning models reject a custom `temperature` (only default `1` is supported) and require `max_completion_tokens` instead of `max_tokens`; both are now handled correctly in `src/features/common/ai/providers/openai.js`.
+- **Separate OpenAI models for Summary and Ask.** Glass defaults to `gpt-6-luna` for meeting summaries and `gpt-6.1-terra` for Ask. You can change either in Settings. Both request paths use `max_completion_tokens` and leave `temperature` at the model default.
 - **Fixed a streaming-response parsing bug** in `src/features/ask/askService.js` — `TextDecoder.decode()` was called without `{ stream: true }` and SSE lines weren't buffered across network chunks, silently corrupting or dropping multi-byte (Cyrillic etc.) characters mid-stream.
 - **Shortened the Insights analysis prompt for a much smaller token footprint**, added a persistent question list (previously each 5-turn analysis cycle replaced the whole list; now new questions accumulate instead of disappearing), and removed the redundant "Current Summary" block from the Insights panel.
-- **Switched cloud STT to `gpt-live-transcribe`** (OpenAI's July 2026 low-latency live transcription model) instead of `gpt-4o-mini-transcribe` — noticeably better on noisy real-world audio and background speech.
+- **Two cloud transcription modes.** Choose `gpt-transcribe` for text after each utterance or `gpt-live-transcribe` for live captions. Whisper Large v3 Turbo remains the default for local transcription.
 - **Added a configurable Ask response font size** (Settings → Response Font Size slider), synced across windows via IPC + `electron-store` rather than `localStorage` (which isn't reliably shared across separate `BrowserWindow`s here).
 - **Disabled auto-opening DevTools** on every window in dev mode (`GLASS_DEVTOOLS=1` env var now gates it, off by default).
 
@@ -124,7 +124,7 @@ For the optional Portkey gateway, set `PORTKEY_API_KEY` in the environment that 
 
 **Model choices in the current source.** With OpenAI configured, Summary uses `gpt-6-luna` and Ask uses `gpt-6.1-terra` by default. Change either independently in Settings. For cloud speech recognition, choose `gpt-transcribe` for text after a turn or `gpt-live-transcribe` for live captions.
 
-**Enabling models for your project:** newer/cheaper model tiers aren't always allow-listed for a project by default. Go to [platform.openai.com](https://platform.openai.com) → **Project Settings → Limits → Model usage → Select models** and make sure the models you want (`gpt-5.6-terra`, `gpt-live-transcribe`, etc.) are checked under "Allow".
+**Project access.** If the API reports that a model is unavailable, check whether your OpenAI project has access to the model you selected in Glass. [OpenAI project settings](https://platform.openai.com/settings/organization/projects)
 
 **Topping up your balance:** [platform.openai.com/settings/organization/billing/overview](https://platform.openai.com/settings/organization/billing/overview) — add a payment method or credits here. Without a balance, every request fails with `insufficient_quota` regardless of which model or API key you use.
 
@@ -149,7 +149,7 @@ Ollama runs any LLM you point it at, but **model size vs. your RAM is the real c
 
 ## Credits & Upstream
 
-This fork tracks [pickle-com/glass](https://github.com/pickle-com/glass) — all credit for the original app, design, and architecture goes to the Pickle team. This fork exists to bring it up to date with current realities (OpenAI's Beta→GA Realtime API migration, newer GPT-5.x/gpt-live-transcribe models) and to fix the local Whisper+VAD path for real day-to-day use — see [This Fork's Changes](#this-forks-changes) above for the full list. For the upstream project's roadmap, contributing guide, and community, see the [original repository](https://github.com/pickle-com/glass) and their [Discord](https://discord.gg/UCZH5B5Hpd).
+This fork tracks [pickle-com/glass](https://github.com/pickle-com/glass) — all credit for the original app, design, and architecture goes to the Pickle team. This fork exists to bring it up to date with current realities (OpenAI's Beta→GA Realtime API migration, separate model selection for summaries, Ask, and speech recognition) and to fix the local Whisper+VAD path for real day-to-day use — see [This Fork's Changes](#this-forks-changes) above for the full list. For the upstream project's roadmap, contributing guide, and community, see the [original repository](https://github.com/pickle-com/glass) and their [Discord](https://discord.gg/UCZH5B5Hpd).
 
 See [what's different from upstream](https://github.com/pickle-com/glass/compare/main...surgaev:glass-2027-razor:main) for a live, generated diff.
 
@@ -249,10 +249,10 @@ npm run setup
 - **Исправлено несовпадение частоты дискретизации** между захватом звука в рендерере (24kHz) и WAV-заголовком, который получал Whisper (был жёстко прописан как 16kHz) в `src/features/common/services/whisperService.js`.
 - **Исправлено дублирование строк транскрипта** в интерфейсе Listen — ветка OpenAI Whisper в `sttService.js` отправляла каждую транскрипцию в интерфейс дважды (сразу и повторно через debounce/flush).
 - **Миграция OpenAI Realtime STT (`src/features/common/ai/providers/openai.js`) со старого Beta API на новый GA API** (OpenAI отключили бета-версию в мае 2026) — новый формат события `session.update`, убран заголовок `OpenAI-Beta`, возвращён параметр `?intent=transcription`.
-- **Исправлены вызовы моделей GPT-5.x** — новые reasoning-модели не принимают кастомную `temperature` (только дефолт `1`) и требуют `max_completion_tokens` вместо `max_tokens`; оба момента теперь корректно обрабатываются в `src/features/common/ai/providers/openai.js`.
+- **Отдельные модели OpenAI для резюме и Ask.** По умолчанию Glass использует `gpt-6-luna` для резюме встреч и `gpt-6.1-terra` для Ask. Каждую модель можно сменить в Settings. В обоих случаях Glass передаёт `max_completion_tokens` и использует температуру модели по умолчанию.
 - **Исправлен баг парсинга потокового ответа** в `src/features/ask/askService.js` — `TextDecoder.decode()` вызывался без `{ stream: true }`, а строки SSE не буферизовались между сетевыми чанками, из-за чего многобайтовые символы (кириллица и т.д.) молча портились или терялись посреди потока.
 - **Сокращён промпт анализа Insights** для существенно меньшего расхода токенов, добавлен накапливающийся список вопросов (раньше каждый 5-реплико́вый цикл анализа полностью заменял список; теперь новые вопросы добавляются, а не стирают старые), и убран избыточный блок "Current Summary" из панели Insights.
-- **Облачный STT переключён на `gpt-live-transcribe`** (модель OpenAI для низколатентной живой транскрипции, июль 2026) вместо `gpt-4o-mini-transcribe` — заметно лучше держит шумную реальную речь и фоновый шум.
+- **Два режима облачного распознавания.** В Settings можно выбрать `gpt-transcribe` для текста после каждой реплики или `gpt-live-transcribe` для живых субтитров. Для локального распознавания по умолчанию используется Whisper Large v3 Turbo.
 - **Добавлена настраиваемая величина шрифта ответов Ask** (Settings → слайдер Response Font Size), синхронизируется между окнами через IPC + `electron-store`, а не через `localStorage` (который здесь ненадёжно шарится между отдельными `BrowserWindow`).
 - **Отключено автоматическое открытие DevTools** на каждом окне в dev-режиме (теперь управляется переменной окружения `GLASS_DEVTOOLS=1`, по умолчанию выключено).
 
@@ -270,7 +270,7 @@ npm run setup
 
 **Выбор моделей в актуальном исходном коде.** При настроенном OpenAI для резюме по умолчанию используется `gpt-6-luna`, для Ask — `gpt-6.1-terra`. Обе модели можно менять отдельно в Settings. Для облачного распознавания доступны `gpt-transcribe` после реплики и `gpt-live-transcribe` для живых субтитров.
 
-**Как включить модели для проекта:** новые/дешёвые уровни моделей не всегда разрешены для проекта по умолчанию. Зайди на [platform.openai.com](https://platform.openai.com) → **Project Settings → Limits → Model usage → Select models** и убедись, что нужные модели (`gpt-5.6-terra`, `gpt-live-transcribe` и т.д.) отмечены галочкой под "Allow".
+**Доступ к моделям.** Если API сообщает, что модель недоступна, проверьте, есть ли у вашего проекта OpenAI доступ к модели, выбранной в Glass. [Настройки проектов OpenAI](https://platform.openai.com/settings/organization/projects)
 
 **Пополнение баланса:** [platform.openai.com/settings/organization/billing/overview](https://platform.openai.com/settings/organization/billing/overview) — здесь добавляется способ оплаты или пополняются кредиты. Без баланса любой запрос упадёт с `insufficient_quota`, независимо от модели или ключа.
 
@@ -295,7 +295,7 @@ Ollama запустит любую LLM, на которую её направи�
 
 ## Благодарности и оригинальный проект
 
-Этот форк отслеживает [pickle-com/glass](https://github.com/pickle-com/glass) — вся заслуга за оригинальное приложение, дизайн и архитектуру принадлежит команде Pickle. Этот форк существует, чтобы довести проект до текущих реалий (миграция OpenAI Beta→GA Realtime API, новые модели GPT-5.x/gpt-live-transcribe) и починить путь локального Whisper+VAD для реального повседневного использования — полный список см. в разделе [Что изменено в этом форке](#что-изменено-в-этом-форке) выше. Дорожную карту, гайд по контрибьютингу и сообщество оригинального проекта смотри в [исходном репозитории](https://github.com/pickle-com/glass) и их [Discord](https://discord.gg/UCZH5B5Hpd).
+Этот форк отслеживает [pickle-com/glass](https://github.com/pickle-com/glass) — вся заслуга за оригинальное приложение, дизайн и архитектуру принадлежит команде Pickle. Этот форк существует, чтобы довести проект до текущих реалий (миграция OpenAI Beta→GA Realtime API, раздельный выбор моделей для резюме, Ask и распознавания речи) и починить путь локального Whisper+VAD для реального повседневного использования — полный список см. в разделе [Что изменено в этом форке](#что-изменено-в-этом-форке) выше. Дорожную карту, гайд по контрибьютингу и сообщество оригинального проекта смотри в [исходном репозитории](https://github.com/pickle-com/glass) и их [Discord](https://discord.gg/UCZH5B5Hpd).
 
 Смотри [чем этот форк отличается от оригинала](https://github.com/pickle-com/glass/compare/main...surgaev:glass-2027-razor:main) — живой, автоматически формируемый diff.
 
