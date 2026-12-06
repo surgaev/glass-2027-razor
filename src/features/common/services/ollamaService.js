@@ -119,7 +119,9 @@ class OllamaService extends EventEmitter {
 
     getOllamaCliPath() {
         if (this.getPlatform() === 'darwin') {
-            return '/Applications/Ollama.app/Contents/Resources/ollama';
+            const { existsSync } = require('node:fs');
+            const candidates = ['/Applications/Ollama.app/Contents/Resources/ollama', '/opt/homebrew/bin/ollama', '/usr/local/bin/ollama'];
+            return candidates.find(filename => existsSync(filename)) || 'ollama';
         }
         return 'ollama';
     }
@@ -436,73 +438,23 @@ class OllamaService extends EventEmitter {
                 throw new Error(`Pull API failed: ${response.status} ${response.statusText}`);
             }
 
-            // Handle Node.js streaming response
-            return new Promise((resolve, reject) => {
-                let buffer = '';
-                
-                response.body.on('data', (chunk) => {
-                    buffer += chunk.toString();
-                    const lines = buffer.split('\n');
-                    
-                    // Keep incomplete line in buffer
-                    buffer = lines.pop() || '';
-                    
-                    // Process complete lines
-                    for (const line of lines) {
-                        if (!line.trim()) continue;
-                        
-                        try {
-                            const data = JSON.parse(line);
-                            const progress = this._parseOllamaPullProgress(data, modelName);
-                            
-                            if (progress !== null) {
-                                this.setInstallProgress(modelName, progress);
-                                // Emit progress event - LocalAIManager가 처리
-                                this.emit('install-progress', { 
-                                    model: modelName, 
-                                    progress,
-                                    status: data.status || 'downloading'
-                                });
-                                console.log(`[OllamaService] API Progress: ${progress}% for ${modelName} (${data.status || 'downloading'})`);
-                            }
-
-                            // Handle completion
-                            if (data.status === 'success') {
-                                console.log(`[OllamaService] Successfully pulled model: ${modelName}`);
-                                this.emit('model-pull-complete', { model: modelName });
-                                this.clearInstallProgress(modelName);
-                                resolve();
-                                return;
-                            }
-                        } catch (parseError) {
-                            console.warn('[OllamaService] Failed to parse response line:', line);
-                        }
-                    }
-                });
-
-                response.body.on('end', () => {
-                    // Process any remaining data in buffer
-                    if (buffer.trim()) {
-                        try {
-                            const data = JSON.parse(buffer);
-                            if (data.status === 'success') {
-                                console.log(`[OllamaService] Successfully pulled model: ${modelName}`);
-                                this.emit('model-pull-complete', { model: modelName });
-                            }
-                        } catch (parseError) {
-                            console.warn('[OllamaService] Failed to parse final buffer:', buffer);
-                        }
-                    }
+            const lines = require('node:readline').createInterface({ input: response.body, crlfDelay: Infinity });
+            for await (const line of lines) {
+                if (!line.trim()) continue;
+                const data = JSON.parse(line);
+                if (data.error) throw new Error(data.error);
+                if (data.status === 'success') {
+                    this.emit('model-pull-complete', { model: modelName });
                     this.clearInstallProgress(modelName);
-                    resolve();
-                });
-
-                response.body.on('error', (error) => {
-                    console.error(`[OllamaService] Stream error for ${modelName}:`, error);
-                    this.clearInstallProgress(modelName);
-                    reject(error);
-                });
-            });
+                    return;
+                }
+                const progress = this._parseOllamaPullProgress(data, modelName);
+                if (progress !== null) {
+                    this.setInstallProgress(modelName, progress);
+                    this.emit('install-progress', { model: modelName, progress, status: data.status });
+                }
+            }
+            throw new Error('Ollama closed the download before reporting success.');
         } catch (error) {
             this.clearInstallProgress(modelName);
             console.error(`[OllamaService] Pull model failed:`, error);
@@ -1409,20 +1361,26 @@ class OllamaService extends EventEmitter {
     }
 
     async handlePullModel(modelName) {
+        const previouslyInstalled = !!ollamaModelRepository.getModel(modelName)?.installed;
         try {
             console.log(`[OllamaService] Starting model pull: ${modelName}`);
 
-            await ollamaModelRepository.updateInstallStatus(modelName, false, true);
+            await ollamaModelRepository.updateInstallStatus(modelName, previouslyInstalled, true);
 
             await this.pullModel(modelName);
 
-            await ollamaModelRepository.updateInstallStatus(modelName, true, false);
+            const installed = (await this.getInstalledModels()).find(model => model.name === modelName);
+            if (installed) {
+                ollamaModelRepository.upsertModel({ name: modelName, size: installed.size, installed: true });
+            } else {
+                ollamaModelRepository.updateInstallStatus(modelName, true, false);
+            }
 
             console.log(`[OllamaService] Model ${modelName} pull successful`);
             return { success: true };
         } catch (error) {
             console.error('[OllamaService] Failed to pull model:', error);
-            await ollamaModelRepository.updateInstallStatus(modelName, false, false);
+            await ollamaModelRepository.updateInstallStatus(modelName, previouslyInstalled, false);
             // Emit error event - LocalAIManager가 처리
             this.emit('error', { 
                 errorType: 'model-pull-failed',

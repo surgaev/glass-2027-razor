@@ -8,6 +8,7 @@ const modelStateService = require('../features/common/services/modelStateService
 const shortcutsService = require('../features/shortcuts/shortcutsService');
 const presetRepository = require('../features/common/repositories/preset');
 const localAIManager = require('../features/common/services/localAIManager');
+const localSetup = require('../features/common/services/localSetupService');
 const askService = require('../features/ask/askService');
 const listenService = require('../features/listen/listenService');
 const permissionService = require('../features/common/services/permissionService');
@@ -57,6 +58,9 @@ module.exports = {
 
     // App
     ipcMain.handle('quit-application', () => app.quit());
+
+    ipcMain.handle('local-setup:inspect', (_event, updates) => localSetup.inspect(updates === true));
+    ipcMain.handle('local-setup:select', () => localSetup.selectLocalModels());
 
     // Whisper
     ipcMain.handle('whisper:download-model', async (event, modelId) => await whisperService.handleDownloadModel(modelId));

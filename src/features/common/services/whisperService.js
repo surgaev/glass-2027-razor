@@ -7,6 +7,7 @@ const os = require('os');
 const https = require('https');
 const crypto = require('crypto');
 const { spawnAsync } = require('../utils/spawnHelper');
+const { defaultWhisperModel } = require('../config/whisperModels');
 const { DOWNLOAD_CHECKSUMS } = require('../config/checksums');
 
 const execAsync = promisify(exec);
@@ -17,6 +18,8 @@ class WhisperService extends EventEmitter {
     constructor() {
         super();
         this.serviceName = 'WhisperService';
+        // The bundled Metal backend uses shared-event APIs introduced in macOS 12.
+        this.useCpuOnly = process.platform === 'darwin' && parseInt(os.release(), 10) < 21 && !!this.bundledDirectory();
         
         // 경로 및 디렉토리
         this.whisperPath = null;
@@ -26,6 +29,7 @@ class WhisperService extends EventEmitter {
         // 세션 관리 (세션 풀 내장)
         this.sessionPool = [];
         this.pendingDownloads = new Map();
+        this.verifiedAssets = new Map();
         this.activeSessions = new Map();
         this.maxSessions = 3;
         
@@ -321,27 +325,45 @@ class WhisperService extends EventEmitter {
         this.sessionPool = [];
     }
 
-    async ensureWhisperBinary() {
-        const whisperCliPath = await this.checkCommand('whisper-cli');
-        if (whisperCliPath) {
-            this.whisperPath = whisperCliPath;
-            console.log(`[WhisperService] Found whisper-cli at: ${this.whisperPath}`);
-            return;
-        }
+    bundledDirectory() {
+        if (process.platform !== 'darwin' || !process.resourcesPath) return null;
+        const directory = path.join(process.resourcesPath, 'whisper');
+        return fs.existsSync(directory) ? directory : null;
+    }
 
-        const whisperPath = await this.checkCommand('whisper');
-        if (whisperPath) {
-            this.whisperPath = whisperPath;
-            console.log(`[WhisperService] Found whisper at: ${this.whisperPath}`);
-            return;
+    modelFile(id) {
+        const bundle = this.bundledDirectory();
+        if (bundle && (id === defaultWhisperModel || id === 'ggml-silero-v6.2.0')) {
+            return path.join(bundle, 'models', id + '.bin');
         }
+        const directory = this.modelsDir || path.join(os.homedir(), '.glass', 'whisper', 'models');
+        return path.join(directory, id + '.bin');
+    }
 
+    async findWhisperBinary() {
+        const bundle = this.bundledDirectory();
+        if (bundle) {
+            const cli = path.join(bundle, 'bin', 'whisper-cli');
+            await fsPromises.access(cli, fs.constants.X_OK);
+            return cli;
+        }
+        const cli = await this.checkCommand('whisper-cli') || await this.checkCommand('whisper');
+        if (cli) return cli;
+        const binary = this.whisperPath || path.join(os.homedir(), '.glass', 'whisper', 'bin',
+            this.getPlatform() === 'win32' ? 'whisper-whisper.exe' : 'whisper');
         try {
-            await fsPromises.access(this.whisperPath, fs.constants.X_OK);
-            console.log('[WhisperService] Custom whisper binary found');
+            await fsPromises.access(binary, fs.constants.X_OK);
+            return binary;
+        } catch {
+            return null;
+        }
+    }
+
+    async ensureWhisperBinary() {
+        const binary = await this.findWhisperBinary();
+        if (binary) {
+            this.whisperPath = binary;
             return;
-        } catch (error) {
-            // Continue to installation
         }
 
         const platform = this.getPlatform();
@@ -376,7 +398,7 @@ class WhisperService extends EventEmitter {
         }
 
         console.log('[WhisperService] Installing whisper-cpp via Homebrew...');
-        await spawnAsync(brewPath, ['install', 'whisper-cpp']);
+        await spawnAsync(brewPath, ['install', 'whisper.cpp']);
         
         const whisperCliPath = await this.checkCommand('whisper-cli');
         if (whisperCliPath) {
@@ -417,9 +439,20 @@ class WhisperService extends EventEmitter {
             const install = async () => {
                 try {
                     await fsPromises.access(destination, fs.constants.R_OK);
-                    if (id !== 'ggml-silero-v6.2.0' || await this.verifyChecksum(destination, info.sha256)) return;
+                    if (id !== 'ggml-silero-v6.2.0' && id !== defaultWhisperModel) return;
+                    const stat = await fsPromises.stat(destination);
+                    const checksum = DOWNLOAD_CHECKSUMS.whisper.models[id].sha256;
+                    const fingerprint = [stat.ino, stat.size, stat.ctimeMs, checksum].join(':');
+                    if (this.verifiedAssets.get(destination) === fingerprint) return;
+                    if (await this.verifyChecksum(destination, checksum)) {
+                        this.verifiedAssets.set(destination, fingerprint);
+                        return;
+                    }
                 } catch (error) {
                     if (error.code !== 'ENOENT') throw error;
+                }
+                if (this.bundledDirectory() && (id === 'ggml-silero-v6.2.0' || id === defaultWhisperModel)) {
+                    throw new Error('The bundled Whisper speech files are damaged. Replace Glass using the With-Whisper DMG.');
                 }
                 const temporary = destination + '.' + crypto.randomUUID() + '.part';
                 try {
@@ -473,7 +506,7 @@ class WhisperService extends EventEmitter {
         if (!this.installState.isInitialized || !this.modelsDir) {
             throw new Error('WhisperService is not initialized. Call initialize() first.');
         }
-        return path.join(this.modelsDir, `${modelId}.bin`);
+        return this.modelFile(modelId);
     }
 
     async getWhisperPath() {
@@ -589,15 +622,14 @@ class WhisperService extends EventEmitter {
 
     async isInstalled() {
         try {
-            const whisperPath = await this.checkCommand('whisper-cli') || await this.checkCommand('whisper');
-            return !!whisperPath;
+            return !!await this.findWhisperBinary();
         } catch (error) {
             return false;
         }
     }
 
     async installMacOS() {
-        throw new Error('Binary installation not available for macOS. Please install Homebrew and run: brew install whisper-cpp');
+        throw new Error('Binary installation not available for macOS. Please install Homebrew and run: brew install whisper.cpp');
     }
 
     async installWindows() {
@@ -807,8 +839,8 @@ WhisperService.prototype.verifyInstallation = async function() {
         
         // 2. check version
         try {
-            const { stdout } = await spawnAsync(this.whisperPath, ['--help']);
-            if (!stdout.includes('whisper')) {
+            const { stdout, stderr } = await spawnAsync(this.whisperPath, ['--help']);
+            if (!(stdout + stderr).toLowerCase().includes('whisper')) {
                 return { success: false, error: 'Invalid whisper binary' };
             }
         } catch (error) {

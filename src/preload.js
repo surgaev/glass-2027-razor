@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld('api', {
   // UI Component specific namespaces
   // src/ui/app/ApiKeyHeader.js
   apiKeyHeader: {
+    inspectLocalSetup: (updates = false) => ipcRenderer.invoke('local-setup:inspect', updates),
+    selectLocalModels: () => ipcRenderer.invoke('local-setup:select'),
     // Model & Provider Management
     getProviderConfig: () => ipcRenderer.invoke('model:get-provider-config'),
     // LocalAI 통합 API

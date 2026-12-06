@@ -1,3 +1,4 @@
+import './LocalModelSetup.js';
 import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
 
 export class WelcomeHeader extends LitElement {
@@ -23,7 +24,7 @@ export class WelcomeHeader extends LitElement {
             flex-direction: column;
             justify-content: flex-start;
             align-items: flex-start;
-            gap: 32px;
+            gap: 16px;
             display: inline-flex;
             -webkit-app-region: drag;
         }
@@ -103,9 +104,7 @@ export class WelcomeHeader extends LitElement {
             font-weight: 400;
             line-height: 18px;
             letter-spacing: 0.12px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            white-space: normal;
         }
         .action-button {
             -webkit-app-region: no-drag;
@@ -124,6 +123,9 @@ export class WelcomeHeader extends LitElement {
         .action-button:hover {
             background: rgba(150, 150, 150, 0.9);
         }
+        .action-button.primary { background: white; border-color: white; }
+        .action-button.primary .button-text { color: #191d24; }
+        .action-button:focus-visible { outline: 2px solid #9dc4ff; outline-offset: 3px; }
         .button-text {
             color: white;
             font-size: 12px;
@@ -162,6 +164,8 @@ export class WelcomeHeader extends LitElement {
 
     static properties = {
         apiKeyCallback: { type: Function },
+        localSetupComplete: { type: Function },
+        showLocalSetup: { state: true },
     };
 
     constructor() {
@@ -172,6 +176,13 @@ export class WelcomeHeader extends LitElement {
 
     updated(changedProperties) {
         super.updated(changedProperties);
+        if (!this.showLocalSetup && (changedProperties.has('showLocalSetup') || !this.hasFocusedSetup)) {
+            const primary = this.shadowRoot.querySelector('button.primary');
+            if (primary) {
+                primary.focus({ preventScroll: true });
+                this.hasFocusedSetup = true;
+            }
+        }
         this.dispatchEvent(new CustomEvent('content-changed', { bubbles: true, composed: true }));
     }
 
@@ -181,14 +192,32 @@ export class WelcomeHeader extends LitElement {
         }
     }
 
+    toggleLocalSetup(show) {
+        this.showLocalSetup = show;
+        this.dispatchEvent(new CustomEvent('local-setup-resize', { detail: { height: show ? 490 : 364 } }));
+    }
+
     render() {
         return html`
             <div class="container">
                 <button class="close-button" @click=${this.handleClose}>×</button>
                 <div class="header-section">
-                    <div class="title">Welcome to Glass</div>
-                    <div class="subtitle">Choose how to connect your AI model</div>
+                    <div class="title">${this.showLocalSetup ? 'Local AI setup' : 'Welcome to Glass'}</div>
+                    <div class="subtitle">${this.showLocalSetup ? 'Ollama runs Gemma on your Mac.' : 'Choose how to connect your AI model'}</div>
                 </div>
+                ${this.showLocalSetup ? html`
+                    <local-model-setup @local-setup-back=${() => this.toggleLocalSetup(false)}
+                        @local-setup-complete=${this.localSetupComplete}></local-model-setup>
+                ` : html`
+                ${window.api?.platform?.isMacOS ? html`
+                    <div class="option-card">
+                        <div class="divider"></div>
+                        <div class="option-content">
+                            <div class="option-title">Local AI with Gemma 4</div>
+                            <div class="option-description">Glass uses Ollama to run Gemma on your Mac. Get meeting summaries and Ask answers with no API fees. You can select Gemma later in Settings.</div>
+                        </div>
+                        <button class="action-button primary" @click=${() => this.toggleLocalSetup(true)}><span class="button-text">Set up local AI</span></button>
+                    </div>` : ''}
                 <div class="option-card">
                     <div class="divider"></div>
                     <div class="option-content">
@@ -202,6 +231,7 @@ export class WelcomeHeader extends LitElement {
                         <div class="button-icon"><div class="arrow-icon"></div></div>
                     </button>
                 </div>
+                `}
                 <div class="footer">
 
                     <span class="footer-link" @click=${this.openPrivacyPolicy}>Data &amp; privacy</span>

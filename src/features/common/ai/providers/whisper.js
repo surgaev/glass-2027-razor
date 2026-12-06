@@ -146,6 +146,7 @@ class WhisperSTTSession extends EventEmitter {
             const child = spawn(whisperPath, [
                 '-m', modelPath,
                 '-f', tempFile,
+                ...(this.whisperService.useCpuOnly ? ['--no-gpu'] : []),
                 '--no-timestamps',
                 '--language', 'ru',
                 '--threads', '4',

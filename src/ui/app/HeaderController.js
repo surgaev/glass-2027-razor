@@ -34,6 +34,10 @@ class HeaderTransitionManager {
             if (type === 'welcome') {
                 this.welcomeHeader = document.createElement('welcome-header');
                 this.welcomeHeader.apiKeyCallback = () => this.handleApiKeyOption();
+                this.welcomeHeader.localSetupComplete = () => this.handleStateUpdate();
+                this.welcomeHeader.addEventListener('local-setup-resize', event => {
+                    this._resizeForWelcome(event.detail.height);
+                });
                 this.headerContainer.appendChild(this.welcomeHeader);
                 console.log('[HeaderController] ensureHeader: Header of type:', type, 'created.');
             } else if (type === 'apikey') {
@@ -236,10 +240,9 @@ class HeaderTransitionManager {
             .catch(() => {});
     }
 
-    async _resizeForWelcome() {
+    async _resizeForWelcome(height = 364) {
         if (!window.api) return;
-        console.log('[HeaderController] _resizeForWelcome: Resizing window to 456x370');
-        return window.api.headerController.resizeHeaderWindow({ width: 456, height: 364 })
+        return window.api.headerController.resizeHeaderWindow({ width: 456, height })
             .catch(() => {});
     }
 
