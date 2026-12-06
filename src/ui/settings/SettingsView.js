@@ -626,10 +626,6 @@ export class SettingsView extends LitElement {
 
 
     async handleSaveKey(provider) {
-        const input = this.shadowRoot.querySelector(`#key-input-${provider}`);
-        if (!input) return;
-        const key = input.value;
-        
         // For Ollama, we need to ensure it's ready first
         if (provider === 'ollama') {
         this.saving = true;
@@ -655,21 +651,24 @@ export class SettingsView extends LitElement {
             return;
         }
         
-        // For Whisper, just enable it
         if (provider === 'whisper') {
             this.saving = true;
-            const result = await window.api.settingsView.validateKey({ provider, key: 'local' });
-            
-            if (result.success) {
+            try {
+                const result = await window.api.settingsView.validateKey({ provider, key: 'local' });
+                if (!result.success) throw new Error(result.error);
                 await this.refreshModelData();
-            } else {
-                alert(`Failed to enable Whisper: ${result.error}`);
+                await this.loadLocalAIStatus();
+            } catch (error) {
+                alert(`Failed to enable Whisper: ${error.message}`);
+            } finally {
+                this.saving = false;
             }
-            this.saving = false;
             return;
         }
-        
-        // For other providers, use the normal flow
+
+        const input = this.shadowRoot.querySelector(`#key-input-${provider}`);
+        if (!input) return;
+        const key = input.value;
         this.saving = true;
         const result = await window.api.settingsView.validateKey({ provider, key });
         
