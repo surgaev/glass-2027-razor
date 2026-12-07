@@ -1,4 +1,5 @@
-import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 import { SettingsView } from '../settings/SettingsView.js';
 import { ListenView } from '../listen/ListenView.js';
 import { AskView } from '../ask/AskView.js';
@@ -6,7 +7,7 @@ import { ShortcutSettingsView } from '../settings/ShortCutSettingsView.js';
 
 import '../listen/audioCore/renderer.js';
 
-export class PickleGlassApp extends LitElement {
+export class PickleGlassApp extends LocalizedElement {
     static styles = css`
         :host {
             display: block;

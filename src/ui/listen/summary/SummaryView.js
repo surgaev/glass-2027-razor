@@ -1,6 +1,7 @@
-import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../../i18n/language.js';
 
-export class SummaryView extends LitElement {
+export class SummaryView extends LocalizedElement {
     static styles = css`
         :host {
             display: block;
@@ -465,7 +466,7 @@ export class SummaryView extends LitElement {
         return html`
             <div class="insights-container">
                 ${!hasAnyContent
-                    ? html`<div class="empty-state">No insights yet...</div>`
+                    ? html`<div class="empty-state">${t("No insights yet...")}</div>`
                     : html`
                         ${data.topic.header
                             ? html`
@@ -488,7 +489,7 @@ export class SummaryView extends LitElement {
                             : ''}
                         ${data.actions.length > 0
                             ? html`
-                                  <insights-title>Actions</insights-title>
+                                  <insights-title>${t("Actions")}</insights-title>
                                   ${data.actions
                                       .slice(0, 20)
                                       .map(
@@ -507,7 +508,7 @@ export class SummaryView extends LitElement {
                             : ''}
                         ${this.hasCompletedRecording && data.followUps && data.followUps.length > 0
                             ? html`
-                                  <insights-title>Follow-Ups</insights-title>
+                                  <insights-title>${t("Follow-Ups")}</insights-title>
                                   ${data.followUps.map(
                                       (followUp, index) => html`
                                           <div

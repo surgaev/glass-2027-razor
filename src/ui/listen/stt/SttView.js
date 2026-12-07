@@ -1,6 +1,7 @@
-import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../../i18n/language.js';
 
-export class SttView extends LitElement {
+export class SttView extends LocalizedElement {
     static styles = css`
         :host {
             display: block;
@@ -211,7 +212,7 @@ export class SttView extends LitElement {
         return html`
             <div class="transcription-container">
                 ${this.sttMessages.length === 0
-                    ? html`<div class="empty-state">Waiting for speech...</div>`
+                    ? html`<div class="empty-state">${t("Waiting for speech...")}</div>`
                     : this.sttMessages.map(msg => html`
                         <div class="stt-message ${this.getSpeakerClass(msg.speaker)}">
                             ${msg.text}

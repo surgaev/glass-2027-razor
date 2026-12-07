@@ -1,10 +1,11 @@
-import { LitElement, html, css } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 import { defaultWhisperModel } from '../../features/common/config/whisperModels';
 
 const gemma = 'gemma4:e4b';
 const api = () => window.api.apiKeyHeader;
 
-export class LocalModelSetup extends LitElement {
+export class LocalModelSetup extends LocalizedElement {
     static properties = { state: {state: true}, busy: {state: true}, error: {state: true}, progress: {state: true} };
     static styles = css`
         :host { display: grid; width: 100%; gap: 10px; color: white; font-size: 13px; -webkit-app-region: no-drag; }
@@ -51,19 +52,19 @@ export class LocalModelSetup extends LitElement {
     }
 
     action(label, fn) {
-        return html`<button ?disabled=${!!this.busy} @click=${fn}>${label}</button>`;
+        return html`<button ?disabled=${!!this.busy} @click=${fn}>${t(label)}</button>`;
     }
 
     row(name, status, action) {
-        return html`<div class="row"><div><strong>${name}</strong><div class="status">${status}</div></div>${action}</div>`;
+        return html`<div class="row"><div><strong>${t(name)}</strong><div class="status">${t(status)}</div></div>${action}</div>`;
     }
 
     versionStatus(item) {
         const version = item.version ? ' ' + item.version : '';
-        if (item.update === true) return 'Installed' + version + ' · Update available';
-        if (item.update === false) return 'Up to date' + version;
-        if (item.update === null) return 'Installed' + version + ' · Update status unknown';
-        return 'Installed' + version;
+        if (item.update === true) return t('Installed') + version + ' · ' + t('Update available');
+        if (item.update === false) return t('Up to date') + version;
+        if (item.update === null) return t('Installed') + version + ' · ' + t('Update status unknown');
+        return t('Installed') + version;
     }
 
     render() {
@@ -91,16 +92,16 @@ export class LocalModelSetup extends LitElement {
                     !whisper.installed && whisper.canInstall ? this.action('Install Whisper', () => this.run('Installing Whisper', () => api().installLocalAI('whisper'))) :
                     whisper.update && whisper.bundled ? this.action('Glass releases', () => window.api.common.openExternal('https://github.com/surgaev/glass-2027-razor/releases')) :
                     whisper.update || !whisper.installed ? this.action('Setup guide', () => window.api.common.openExternal('https://formulae.brew.sh/formula/whisper.cpp')) : '')}
-                ${whisper.update && !whisper.bundled ? html`<p class="status">For Homebrew installs, run <code>brew upgrade whisper.cpp</code> to update.</p>` : ''}
+                ${whisper.update && !whisper.bundled ? html`<p class="status">${t("For Homebrew installs, run")} <code>brew upgrade whisper.cpp</code> ${t("to update.")}</p>` : ''}
                 ${this.row('Whisper Large v3 Turbo + Silero VAD', assetsReady ? (whisper.bundled ? 'Included in Glass · Verified' : 'Verified on this Mac') : assets.includes('repair') ? 'Local files need repair' : 'Speech files missing · up to 575 MB',
                     !assetsReady && whisper.installed ? this.action('Get speech files', () => this.run('Preparing speech files', () => api().downloadWhisperModel(defaultWhisperModel))) : '')}
-                <p>Choose Gemma for Summary and Ask, and Whisper for speech. You can change each model later in Settings.</p>
+                <p>${t("Choose Gemma for Summary and Ask, and Whisper for speech. You can change each model later in Settings.")}</p>
                 <div class="buttons">
                     <button ?disabled=${!!this.busy || !model.installed || !whisper.installed || !assetsReady} @click=${() => this.run('Selecting models', async () => {
                         await api().selectLocalModels();
                         this.dispatchEvent(new CustomEvent('local-setup-complete', {bubbles:true, composed:true}));
                         return state;
-                    }, false)}>Use these models</button>
+                    }, false)}>${t("Use these models")}</button>
                 </div>`;
         }
         return html`${rows}
@@ -108,8 +109,8 @@ export class LocalModelSetup extends LitElement {
                 ${this.action('Check for updates', () => this.run('Checking versions', () => api().inspectLocalSetup(true), false))}
                 ${this.action('Back', () => this.dispatchEvent(new CustomEvent('local-setup-back', {bubbles:true, composed:true})))}
             </div>
-            ${this.busy ? html`<p role="status">${this.busy}… ${this.progress}</p>` : ''}
-            ${this.error ? html`<p role="alert">${this.error}</p>` : ''}`;
+            ${this.busy ? html`<p role="status">${t(this.busy)}… ${this.progress}</p>` : ''}
+            ${this.error ? html`<p role="alert">${t(this.error)}</p>` : ''}`;
     }
 }
 customElements.define('local-model-setup', LocalModelSetup);

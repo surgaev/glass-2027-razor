@@ -1,6 +1,7 @@
-import { LitElement, html, css } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 
-export class PermissionHeader extends LitElement {
+export class PermissionHeader extends LocalizedElement {
     static styles = css`
         :host {
             display: block;
@@ -283,7 +284,7 @@ export class PermissionHeader extends LitElement {
     updated(changedProperties) {
         super.updated(changedProperties);
         if (changedProperties.has('userMode')) {
-            const newHeight = this.userMode === 'firebase' ? 280 : 220;
+            const newHeight = this.userMode === 'firebase' ? 370 : 310;
             console.log(`[PermissionHeader] User mode changed to ${this.userMode}, requesting resize to ${newHeight}px`);
             this.dispatchEvent(new CustomEvent('request-resize', {
                 detail: { height: newHeight },
@@ -447,14 +448,15 @@ export class PermissionHeader extends LitElement {
         }
     }
 
-    async handleContinue() {
+    async handleContinue(microphoneOnly = false) {
         const isKeychainRequired = this.userMode === 'firebase';
         const keychainOk = !isKeychainRequired || this.keychainGranted === 'granted';
 
         if (this.continueCallback && 
             this.microphoneGranted === 'granted' && 
-            this.screenGranted === 'granted' && 
+            (this.screenGranted === 'granted' || microphoneOnly === true) &&
             keychainOk) {
+            if (microphoneOnly === true) await window.api.permissionHeader.continueWithMicrophoneOnly();
             // Mark permissions as completed
             if (window.api && isKeychainRequired) {
                 try {
@@ -478,22 +480,22 @@ export class PermissionHeader extends LitElement {
 
     render() {
         const isKeychainRequired = this.userMode === 'firebase';
-        const containerHeight = isKeychainRequired ? 280 : 220;
+        const containerHeight = isKeychainRequired ? 370 : 310;
         const keychainOk = !isKeychainRequired || this.keychainGranted === 'granted';
         const allGranted = this.microphoneGranted === 'granted' && this.screenGranted === 'granted' && keychainOk;
 
         return html`
             <div class="container" style="height: ${containerHeight}px">
-                <button class="close-button" @click=${this.handleClose} title="Close application">
+                <button class="close-button" @click=${this.handleClose} title=${t("Close application")}>
                     <svg width="8" height="8" viewBox="0 0 10 10" fill="currentColor">
                         <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" stroke-width="1.2" />
                     </svg>
                 </button>
-                <h1 class="title">Permission Setup Required</h1>
+                <h1 class="title">${t("Permission Setup Required")}</h1>
 
                 <div class="form-content ${allGranted ? 'all-granted' : ''}">
                     ${!allGranted ? html`
-                        <div class="subtitle">Grant access to microphone, screen recording${isKeychainRequired ? ' and keychain' : ''} to continue</div>
+                        <div class="subtitle">${t("Allow microphone access to record your voice. Screen access is optional and enables system audio and Ask screenshots.")}</div>
                         
                         <div class="permission-status">
                             <div class="permission-item ${this.microphoneGranted === 'granted' ? 'granted' : ''}">
@@ -501,12 +503,12 @@ export class PermissionHeader extends LitElement {
                                     <svg class="check-icon" viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                                     </svg>
-                                    <span>Microphone ✓</span>
+                                    <span>${t("Microphone ✓")}</span>
                                 ` : html`
                                     <svg class="permission-icon" viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z" clip-rule="evenodd" />
                                     </svg>
-                                    <span>Microphone</span>
+                                    <span>${t("Microphone")}</span>
                                 `}
                             </div>
                             
@@ -515,12 +517,12 @@ export class PermissionHeader extends LitElement {
                                     <svg class="check-icon" viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                                     </svg>
-                                    <span>Screen ✓</span>
+                                    <span>${t("Screen ✓")}</span>
                                 ` : html`
                                     <svg class="permission-icon" viewBox="0 0 20 20" fill="currentColor">
                                         <path fill-rule="evenodd" d="M3 5a2 2 0 012-2h10a2 2 0 012 2v8a2 2 0 01-2 2h-2.22l.123.489.804.804A1 1 0 0113 18H7a1 1 0 01-.707-1.707l.804-.804L7.22 15H5a2 2 0 01-2-2V5zm5.771 7H5V5h10v7H8.771z" clip-rule="evenodd" />
                                     </svg>
-                                    <span>Screen Recording</span>
+                                    <span>${t("Screen Recording")}</span>
                                 `}
                             </div>
 
@@ -530,12 +532,12 @@ export class PermissionHeader extends LitElement {
                                         <svg class="check-icon" viewBox="0 0 20 20" fill="currentColor">
                                             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
                                         </svg>
-                                        <span>Data Encryption ✓</span>
+                                        <span>${t("Data Encryption ✓")}</span>
                                     ` : html`
                                         <svg class="permission-icon" viewBox="0 0 20 20" fill="currentColor">
                                             <path fill-rule="evenodd" d="M18 8a6 6 0 01-7.744 5.668l-1.649 1.652c-.63.63-1.706.19-1.706-.742V12.18a.75.75 0 00-1.5 0v2.696c0 .932-1.075 1.372-1.706.742l-1.649-1.652A6 6 0 112 8zm-4 0a.75.75 0 00.75-.75A3.75 3.75 0 018.25 4a.75.75 0 000 1.5 2.25 2.25 0 012.25 2.25.75.75 0 00.75.75z" clip-rule="evenodd" />
                                         </svg>
-                                        <span>Data Encryption</span>
+                                        <span>${t("Data Encryption")}</span>
                                     `}
                                 </div>
                             ` : ''}
@@ -546,7 +548,7 @@ export class PermissionHeader extends LitElement {
                             @click=${this.handleMicrophoneClick}
                             ?disabled=${this.microphoneGranted === 'granted'}
                         >
-                            ${this.microphoneGranted === 'granted' ? 'Microphone Access Granted' : 'Grant Microphone Access'}
+                            ${t(this.microphoneGranted === 'granted' ? 'Microphone Access Granted' : 'Grant Microphone Access')}
                         </button>
 
                         <button 
@@ -554,8 +556,13 @@ export class PermissionHeader extends LitElement {
                             @click=${this.handleScreenClick}
                             ?disabled=${this.screenGranted === 'granted'}
                         >
-                            ${this.screenGranted === 'granted' ? 'Screen Recording Granted' : 'Grant Screen Recording Access'}
+                            ${t(this.screenGranted === 'granted' ? 'Screen Recording Granted' : 'Grant Screen Recording Access')}
                         </button>
+
+                        ${this.screenGranted !== 'granted' ? html`
+                            <button class="continue-button" ?disabled=${this.microphoneGranted !== 'granted' || !keychainOk}
+                                @click=${() => this.handleContinue(true)}>${t("Continue with microphone only")}</button>
+                        ` : ''}
 
                         ${isKeychainRequired ? html`
                             <button 
@@ -563,10 +570,10 @@ export class PermissionHeader extends LitElement {
                                 @click=${this.handleKeychainClick}
                                 ?disabled=${this.keychainGranted === 'granted'}
                             >
-                                ${this.keychainGranted === 'granted' ? 'Encryption Enabled' : 'Enable Encryption'}
+                                ${t(this.keychainGranted === 'granted' ? 'Encryption Enabled' : 'Enable Encryption')}
                             </button>
                             <div class="subtitle" style="visibility: ${this.keychainGranted === 'granted' ? 'hidden' : 'visible'}">
-                                Stores the key to encrypt your data. Press "<b>Always Allow</b>" to continue.
+                                ${t("Stores the key to encrypt your data. Press \"")}<b>${t("Always Allow")}</b>${t("\" to continue.")}
                             </div>
                         ` : ''}
                     ` : html`
@@ -574,7 +581,7 @@ export class PermissionHeader extends LitElement {
                             class="continue-button" 
                             @click=${this.handleContinue}
                         >
-                            Continue to Pickle Glass
+                            ${t("Continue to Glass")}
                         </button>
                     `}
                 </div>

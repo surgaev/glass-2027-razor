@@ -1,3 +1,6 @@
+'use client'
+
+import { useLanguage } from '@/utils/language'
 import type { OpenAICategoryCosts } from '@/utils/api'
 import { formatEstimate } from '@/utils/spend'
 
@@ -8,10 +11,11 @@ type Props = {
 }
 
 export default function OpenAICostBreakdown({ costs, beforeTracking, showZeroTranscription }: Props) {
+  const { t, locale } = useLanguage()
   function amount(usd?: number, missing?: number) {
     const incomplete = beforeTracking || Boolean(missing)
-    if (usd == null || (incomplete && usd === 0)) return 'Unavailable'
-    return formatEstimate(usd, 8) + (incomplete ? ' · partial' : '')
+    if (usd == null || (incomplete && usd === 0)) return t('Unavailable')
+    return formatEstimate(usd, 8, locale) + (incomplete ? t(' · partial') : '')
   }
 
   const rows = [
@@ -27,7 +31,7 @@ export default function OpenAICostBreakdown({ costs, beforeTracking, showZeroTra
     <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
       {rows.map(({ label, value }) => (
         <div key={label}>
-          <dt className="text-gray-500">{label}</dt>
+          <dt className="text-gray-500">{t(label)}</dt>
           <dd className={`tabular-nums text-gray-900 ${label === 'Total' ? 'font-semibold' : ''}`}>{value}</dd>
         </div>
       ))}

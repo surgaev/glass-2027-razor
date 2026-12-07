@@ -1,7 +1,8 @@
-import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { getInterfaceLanguage, t, LocalizedElement } from '../i18n/language.js';
 // import { getOllamaProgressTracker } from '../../features/common/services/localProgressTracker.js'; // 제거됨
 
-export class SettingsView extends LitElement {
+export class SettingsView extends LocalizedElement {
     static styles = css`
         * {
             font-family: 'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -110,6 +111,28 @@ export class SettingsView extends LitElement {
         .invisibility-icon svg {
             width: 16px;
             height: 16px;
+        }
+
+        .language-section {
+            min-width: 0;
+            margin: 4px 0 0;
+            padding: 0;
+            border: 0;
+            font-size: 11px;
+            color: white;
+        }
+
+        .language-section legend {
+            padding: 0 0 4px;
+        }
+
+        .language-options {
+            display: flex;
+            gap: 4px;
+        }
+
+        .language-options button[aria-pressed="true"] {
+            border-color: white;
         }
 
         .shortcuts-section {
@@ -500,6 +523,8 @@ export class SettingsView extends LitElement {
 
     //////// after_modelStateService ////////
     static properties = {
+        savingLanguage: { type: Boolean, state: true },
+        languageSaveError: { type: Boolean, state: true },
         shortcuts: { type: Object, state: true },
         isLoading: { type: Boolean, state: true },
         isContentProtectionOn: { type: Boolean, state: true },
@@ -529,6 +554,8 @@ export class SettingsView extends LitElement {
 
     constructor() {
         super();
+        this.savingLanguage = false;
+        this.languageSaveError = false;
         //////// after_modelStateService ////////
         this.shortcuts = {};
         this.apiKeys = { openai: '', gemini: '', anthropic: '', whisper: '' };
@@ -892,6 +919,19 @@ export class SettingsView extends LitElement {
 
     //////// after_modelStateService ////////
 
+    async changeInterfaceLanguage(language) {
+        if (this.savingLanguage || language === getInterfaceLanguage()) return;
+        this.savingLanguage = true;
+        this.languageSaveError = false;
+        try {
+            await window.api.common.setInterfaceLanguage(language);
+        } catch {
+            this.languageSaveError = true;
+        } finally {
+            this.savingLanguage = false;
+        }
+    }
+
     handleFontSizeChange(e) {
         const size = parseInt(e.target.value, 10);
         this.askResponseFontSize = size;
@@ -1031,7 +1071,8 @@ export class SettingsView extends LitElement {
         return [
             { name: 'Show / Hide', accelerator: this.shortcuts.toggleVisibility },
             { name: 'Listen / Stop', accelerator: this.shortcuts.toggleListen },
-            { name: 'Ask Anything', accelerator: this.shortcuts.nextStep },
+            { name: 'Ask without screenshot', accelerator: this.shortcuts.nextStep },
+            { name: 'Ask with screenshot', accelerator: this.shortcuts.askWithScreenshot },
             { name: 'Scroll Up Response', accelerator: this.shortcuts.scrollUp },
             { name: 'Scroll Down Response', accelerator: this.shortcuts.scrollDown },
         ];
@@ -1159,81 +1200,78 @@ export class SettingsView extends LitElement {
                 <div class="settings-container">
                     <div class="loading-state">
                         <div class="loading-spinner"></div>
-                        <span>Loading...</span>
+                        <span>${t("Loading...")}</span>
                     </div>
                 </div>
             `;
         }
 
 
+        const localServices = html`
+            <div class="api-key-section">
+                ${this.providerConfig.ollama ? html`
+            <div class="provider-key-group">
+                <label>${this.providerConfig.ollama.name} ${t("(Local)")}</label>
+                ${this.ollamaStatus.installed && this.ollamaStatus.running ? html`
+                    <div style="padding: 8px; background: rgba(0,255,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(0,255,0,0.8);">
+                        ${t("✓ Ollama is running")}
+                    </div>
+                    <button class="settings-button full-width danger" @click=${this.handleOllamaShutdown}>
+                        ${t("Stop Ollama Service")}
+                    </button>
+                ` : this.ollamaStatus.installed ? html`
+                    <div style="padding: 8px; background: rgba(255,200,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(255,200,0,0.8);">
+                        ${t("⚠ Ollama installed but not running")}
+                    </div>
+                    <button class="settings-button full-width" @click=${() => this.handleSaveKey('ollama')}>
+                        ${t("Start Ollama")}
+                    </button>
+                ` : html`
+                    <div style="padding: 8px; background: rgba(255,100,100,0.1); border-radius: 4px; font-size: 11px; color: rgba(255,100,100,0.8);">
+                        ${t("✗ Ollama not installed")}
+                    </div>
+                    <button class="settings-button full-width" @click=${() => this.handleSaveKey('ollama')}>
+                        ${t("Install & Setup Ollama")}
+                    </button>
+                `}
+            </div>
+        ` : ''}
+                ${this.providerConfig.whisper ? html`
+            <div class="provider-key-group">
+                <label>${this.providerConfig.whisper.name} ${t("(Local STT)")}</label>
+                ${this.apiKeys.whisper === 'local' ? html`
+                    <div style="padding: 8px; background: rgba(0,255,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(0,255,0,0.8); margin-bottom: 8px;">
+                        ${t("✓ Whisper is enabled")}
+                    </div>
+                    <button class="settings-button full-width danger" @click=${() => this.handleClearKey('whisper')}>
+                        ${t("Disable Whisper")}
+                    </button>
+                ` : html`
+                    <button class="settings-button full-width" @click=${() => this.handleSaveKey('whisper')}>
+                        ${t("Enable Whisper STT")}
+                    </button>
+                `}
+            </div>
+        ` : ''}
+            </div>
+        `;
+
         const apiKeyManagementHTML = html`
             <div class="api-key-section">
                 ${Object.entries(this.providerConfig)
-                    .filter(([id, config]) => !id.includes('-glass'))
+                    .filter(([id, config]) => id !== 'ollama' && id !== 'whisper' && !id.includes('-glass'))
                     .map(([id, config]) => {
-                        if (id === 'ollama') {
-                            // Special UI for Ollama
-                            return html`
-                                <div class="provider-key-group">
-                                    <label>${config.name} (Local)</label>
-                                    ${this.ollamaStatus.installed && this.ollamaStatus.running ? html`
-                                        <div style="padding: 8px; background: rgba(0,255,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(0,255,0,0.8);">
-                                            ✓ Ollama is running
-                                        </div>
-                                        <button class="settings-button full-width danger" @click=${this.handleOllamaShutdown}>
-                                            Stop Ollama Service
-                                        </button>
-                                    ` : this.ollamaStatus.installed ? html`
-                                        <div style="padding: 8px; background: rgba(255,200,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(255,200,0,0.8);">
-                                            ⚠ Ollama installed but not running
-                                        </div>
-                                        <button class="settings-button full-width" @click=${() => this.handleSaveKey(id)}>
-                                            Start Ollama
-                                        </button>
-                                    ` : html`
-                                        <div style="padding: 8px; background: rgba(255,100,100,0.1); border-radius: 4px; font-size: 11px; color: rgba(255,100,100,0.8);">
-                                            ✗ Ollama not installed
-                                        </div>
-                                        <button class="settings-button full-width" @click=${() => this.handleSaveKey(id)}>
-                                            Install & Setup Ollama
-                                        </button>
-                                    `}
-                                </div>
-                            `;
-                        }
-                        
-                        if (id === 'whisper') {
-                            // Simplified UI for Whisper without model selection
-                            return html`
-                                <div class="provider-key-group">
-                                    <label>${config.name} (Local STT)</label>
-                                    ${this.apiKeys[id] === 'local' ? html`
-                                        <div style="padding: 8px; background: rgba(0,255,0,0.1); border-radius: 4px; font-size: 11px; color: rgba(0,255,0,0.8); margin-bottom: 8px;">
-                                            ✓ Whisper is enabled
-                                        </div>
-                                        <button class="settings-button full-width danger" @click=${() => this.handleClearKey(id)}>
-                                            Disable Whisper
-                                        </button>
-                                    ` : html`
-                                        <button class="settings-button full-width" @click=${() => this.handleSaveKey(id)}>
-                                            Enable Whisper STT
-                                        </button>
-                                    `}
-                                </div>
-                            `;
-                        }
-                        
                         // Regular providers
                         return html`
                         <div class="provider-key-group">
-                            <label for="key-input-${id}">${config.name} API Key</label>
+                            <label for="key-input-${id}">${config.name} ${t("API Key")}</label>
                             <input type="password" id="key-input-${id}"
-                                placeholder=${`Enter ${config.name} API Key`}
+                                placeholder=${`${t('Enter API key for')} ${config.name}`}
                                 .value=${this.apiKeys[id] || ''}
                             >
                             <div class="key-buttons">
-                               <button class="settings-button" @click=${() => this.handleSaveKey(id)} >Save</button>
-                               <button class="settings-button danger" @click=${() => this.handleClearKey(id)} }>Clear</button>
+                               <button class="settings-button" @click=${() => this.handleSaveKey(id)} >${t("Save")}</button>
+                               <button class="settings-button danger" @click=${() => this.handleClearKey(id)}>${t("Clear")}</button>
                             </div>
                         </div>
                         `;
@@ -1249,9 +1287,9 @@ export class SettingsView extends LitElement {
 
         const renderLlmSelection = (role, label, selected) => html`
                 <div class="model-select-group">
-                    <label>${label}: <strong>${getModelName('llm', selected) || 'Not Set'}</strong></label>
+                    <label>${t(label)}: <strong>${getModelName('llm', selected) || t('Not Set')}</strong></label>
                     <button class="settings-button full-width" @click=${() => this.toggleModelList(role)} ?disabled=${this.saving || this.availableLlmModels.length === 0}>
-                        Change ${label}
+                        ${t('Change ' + label)}
                     </button>
                     ${this.visibleLlmRole === role ? html`
                         <div class="model-list">
@@ -1272,9 +1310,9 @@ export class SettingsView extends LitElement {
                                                     <div class="install-progress-bar" style="width: ${installProgress}%"></div>
                                 </div>
                                             ` : ollamaModel?.installed ? html`
-                                                <span class="model-status installed">Installed</span>
+                                                <span class="model-status installed">${t("Installed")}</span>
                                             ` : html`
-                                                <span class="model-status not-installed">Click to install</span>
+                                                <span class="model-status not-installed">${t("Click to install")}</span>
                                             `}
                                         ` : ''}
                                     </div>
@@ -1290,9 +1328,9 @@ export class SettingsView extends LitElement {
                 ${renderLlmSelection('summary', 'Summary model', this.selectedSummary)}
                 ${renderLlmSelection('ask', 'Ask model', this.selectedAsk)}
                 <div class="model-select-group">
-                    <label>STT Model: <strong>${getModelName('stt', this.selectedStt) || 'Not Set'}</strong></label>
+                    <label>${t("STT Model:")} <strong>${getModelName('stt', this.selectedStt) || t('Not Set')}</strong></label>
                     <button class="settings-button full-width" @click=${() => this.toggleModelList('stt')} ?disabled=${this.saving || this.availableSttModels.length === 0}>
-                        Change STT Model
+                        ${t("Change STT Model")}
                     </button>
                     ${this.isSttListVisible ? html`
                         <div class="model-list">
@@ -1315,9 +1353,9 @@ export class SettingsView extends LitElement {
                                                     <div class="install-progress-bar" style="width: ${installProgress}%"></div>
                                                 </div>
                                             ` : whisperModel?.installed ? html`
-                                                <span class="model-status installed">Installed</span>
+                                                <span class="model-status installed">${t("Installed")}</span>
                                             ` : html`
-                                                <span class="model-status not-installed">Not Installed</span>
+                                                <span class="model-status not-installed">${t("Not Installed")}</span>
                                             `}
                                         ` : ''}
                                     </div>
@@ -1333,25 +1371,68 @@ export class SettingsView extends LitElement {
             <div class="settings-container">
                 <div class="header-section">
                     <h1 class="app-title">Razor</h1>
-                    <div class="invisibility-icon ${this.isContentProtectionOn ? 'visible' : ''}" title="Invisibility is On">
+                    <div class="invisibility-icon ${this.isContentProtectionOn ? 'visible' : ''}" title=${t("Invisibility is On")}>
                         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
                             <path d="M9.785 7.41787C8.7 7.41787 7.79 8.19371 7.55667 9.22621C7.0025 8.98704 6.495 9.05121 6.11 9.22037C5.87083 8.18204 4.96083 7.41787 3.88167 7.41787C2.61583 7.41787 1.58333 8.46204 1.58333 9.75121C1.58333 11.0404 2.61583 12.0845 3.88167 12.0845C5.08333 12.0845 6.06333 11.1395 6.15667 9.93787C6.355 9.79787 6.87417 9.53537 7.51 9.94954C7.615 11.1454 8.58333 12.0845 9.785 12.0845C11.0508 12.0845 12.0833 11.0404 12.0833 9.75121C12.0833 8.46204 11.0508 7.41787 9.785 7.41787ZM3.88167 11.4195C2.97167 11.4195 2.2425 10.6729 2.2425 9.75121C2.2425 8.82954 2.9775 8.08287 3.88167 8.08287C4.79167 8.08287 5.52083 8.82954 5.52083 9.75121C5.52083 10.6729 4.79167 11.4195 3.88167 11.4195ZM9.785 11.4195C8.875 11.4195 8.14583 10.6729 8.14583 9.75121C8.14583 8.82954 8.875 8.08287 9.785 8.08287C10.695 8.08287 11.43 8.82954 11.43 9.75121C11.43 10.6729 10.6892 11.4195 9.785 11.4195ZM12.6667 5.95954H1V6.83454H12.6667V5.95954ZM8.8925 1.36871C8.76417 1.08287 8.4375 0.931207 8.12833 1.03037L6.83333 1.46204L5.5325 1.03037L5.50333 1.02454C5.19417 0.93704 4.8675 1.10037 4.75083 1.39787L3.33333 5.08454H10.3333L8.91 1.39787L8.8925 1.36871Z" fill="white"/>
                         </svg>
                     </div>
                 </div>
 
-                ${apiKeyManagementHTML}
-                ${modelSelectionHTML}
-
-                <div class="buttons-section" style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 6px; margin-top: 6px;">
-                    <button class="settings-button full-width" @click=${this.openShortcutEditor}>
-                        Edit Shortcuts
+                <div class="buttons-section">
+                    <button class="settings-button full-width" @click=${() => window.api.settingsView.openMeetingNotesPage()}>
+                        <span>${t("Meeting Notes")}</span>
                     </button>
+                    
+                    <div class="move-buttons">
+                        <button class="settings-button half-width" @click=${this.handleMoveLeft}>
+                            <span>${t("Move Left")}</span>
+                        </button>
+                        <button class="settings-button half-width" @click=${this.handleMoveRight}>
+                            <span>${t("Move Right")}</span>
+                        </button>
+                    </div>
+                    
+                    <button class="settings-button full-width" @click=${this.handleToggleInvisibility}>
+                        <span>${t(this.isContentProtectionOn ? 'Disable Invisibility' : 'Enable Invisibility')}</span>
+                    </button>
+                </div>
+
+                <div class="preset-section">
+                    <button type="button" class="preset-header" aria-expanded=${this.showPresets ? 'true' : 'false'}
+                            aria-controls="preset-list" @click=${this.togglePresets}>
+                        <span class="preset-title">
+                            ${t("My Presets")}
+                            <span class="preset-count">(${this.presets.length})</span>
+                        </span>
+                        <span class="preset-toggle" aria-hidden="true">
+                            ${this.showPresets ? '▼' : '▶'}
+                        </span>
+                    </button>
+                    
+                    ${this.presetError ? html`<p role="alert">${t(this.presetError)}</p>` : ''}
+                    <div id="preset-list" class="preset-list ${this.showPresets ? '' : 'hidden'}">
+                        ${this.presets.length === 0 ? html`
+                            <div class="no-presets-message">
+                                ${t("No presets available.")}<br>
+                                <span class="web-link" @click=${this.handlePersonalize}>
+                                    ${t("Create your first preset")}
+                                </span>
+                            </div>
+                        ` : this.presets.map(preset => html`
+                            <button type="button" aria-pressed=${this.selectedPresetId === preset.id} ?disabled=${this.saving}
+                                 title=${t(this.selectedPresetId === preset.id ? 'Click to turn off this preset' : 'Use for meeting summaries and Ask')}
+                                 class="preset-item ${this.selectedPresetId === preset.id ? 'selected' : ''}"
+                                 @click=${() => this.handlePresetSelect(preset)}>
+                                <span class="preset-name">${preset.is_default ? t(preset.title) : preset.title}</span>
+                                ${this.selectedPresetId === preset.id ? html`<span class="preset-status">${t("✓ Selected")}</span>` : ''}
+                            </button>
+                        `)}
+                    </div>
                 </div>
 
                 <div class="appearance-section" style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 6px; margin-top: 6px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 4px;">
-                        <span>Response Font Size</span>
+                        <span>${t("Response Font Size")}</span>
                         <span>${this.askResponseFontSize}px</span>
                     </div>
                     <input
@@ -1366,10 +1447,28 @@ export class SettingsView extends LitElement {
                 </div>
 
 
+                ${localServices}
+                ${modelSelectionHTML}
+                ${apiKeyManagementHTML}
+
+                <fieldset class="language-section">
+                    <legend>${t('Interface language')}</legend>
+                    <div class="language-options">
+                        ${[['en', 'English'], ['ru', 'Русский']].map(([code, name]) => html`
+                            <button type="button" class="settings-button half-width" lang=${code}
+                                    aria-pressed=${getInterfaceLanguage() === code ? 'true' : 'false'}
+                                    ?disabled=${this.savingLanguage} @click=${() => this.changeInterfaceLanguage(code)}>
+                                ${getInterfaceLanguage() === code ? html`<span aria-hidden="true">✓&nbsp;</span>` : ''}${name}
+                            </button>
+                        `)}
+                    </div>
+                    ${this.languageSaveError ? html`<p role="alert">${t('Could not save the language. Try again.')}</p>` : ''}
+                </fieldset>
+
                 <div class="shortcuts-section">
                     ${this.getMainShortcuts().map(shortcut => html`
                         <div class="shortcut-item">
-                            <span class="shortcut-name">${shortcut.name}</span>
+                            <span class="shortcut-name">${t(shortcut.name)}</span>
                             <div class="shortcut-keys">
                                 ${this.renderShortcutKeys(shortcut.accelerator)}
                             </div>
@@ -1377,60 +1476,16 @@ export class SettingsView extends LitElement {
                     `)}
                 </div>
 
-                <div class="preset-section">
-                    <button type="button" class="preset-header" aria-expanded=${this.showPresets ? 'true' : 'false'}
-                            aria-controls="preset-list" @click=${this.togglePresets}>
-                        <span class="preset-title">
-                            My Presets
-                            <span class="preset-count">(${this.presets.length})</span>
-                        </span>
-                        <span class="preset-toggle" aria-hidden="true">
-                            ${this.showPresets ? '▼' : '▶'}
-                        </span>
+                <div class="buttons-section" style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 6px; margin-top: 6px;">
+                    <button class="settings-button full-width" @click=${this.openShortcutEditor}>
+                        ${t("Edit Shortcuts")}
                     </button>
-                    
-                    ${this.presetError ? html`<p role="alert">${this.presetError}</p>` : ''}
-                    <div id="preset-list" class="preset-list ${this.showPresets ? '' : 'hidden'}">
-                        ${this.presets.length === 0 ? html`
-                            <div class="no-presets-message">
-                                No presets available.<br>
-                                <span class="web-link" @click=${this.handlePersonalize}>
-                                    Create your first preset
-                                </span>
-                            </div>
-                        ` : this.presets.map(preset => html`
-                            <button type="button" aria-pressed=${this.selectedPresetId === preset.id} ?disabled=${this.saving}
-                                 title=${this.selectedPresetId === preset.id ? 'Click to turn off this preset' : 'Use for meeting summaries and Ask'}
-                                 class="preset-item ${this.selectedPresetId === preset.id ? 'selected' : ''}"
-                                 @click=${() => this.handlePresetSelect(preset)}>
-                                <span class="preset-name">${preset.title}</span>
-                                ${this.selectedPresetId === preset.id ? html`<span class="preset-status">✓ Selected</span>` : ''}
-                            </button>
-                        `)}
-                    </div>
                 </div>
 
                 <div class="buttons-section">
-                    <button class="settings-button full-width" @click=${() => window.api.settingsView.openMeetingNotesPage()}>
-                        <span>Meeting Notes</span>
-                    </button>
-                    
-                    <div class="move-buttons">
-                        <button class="settings-button half-width" @click=${this.handleMoveLeft}>
-                            <span>Move Left</span>
-                        </button>
-                        <button class="settings-button half-width" @click=${this.handleMoveRight}>
-                            <span>Move Right</span>
-                        </button>
-                    </div>
-                    
-                    <button class="settings-button full-width" @click=${this.handleToggleInvisibility}>
-                        <span>${this.isContentProtectionOn ? 'Disable Invisibility' : 'Enable Invisibility'}</span>
-                    </button>
-                    
                     <div class="bottom-buttons">
                         <button class="settings-button full-width danger" @click=${this.handleQuit}>
-                            <span>Quit</span>
+                            <span>${t("Quit")}</span>
                         </button>
                     </div>
                 </div>

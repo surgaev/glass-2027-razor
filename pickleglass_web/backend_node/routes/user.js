@@ -2,6 +2,21 @@ const express = require('express');
 const router = express.Router();
 const { ipcRequest } = require('../ipcBridge');
 
+router.route('/interface-language')
+    .get(async (req, res, next) => {
+        try {
+            res.set('Cache-Control', 'no-store').json(await ipcRequest(req, 'get-interface-language'));
+        } catch (error) { next(error); }
+    })
+    .put(async (req, res, next) => {
+        if (!['en', 'ru'].includes(req.body?.language)) {
+            return res.status(400).json({ error: 'Unsupported interface language' });
+        }
+        try {
+            res.json(await ipcRequest(req, 'set-interface-language', { language: req.body.language }));
+        } catch (error) { next(error); }
+    });
+
 router.put('/profile', async (req, res) => {
     try {
         await ipcRequest(req, 'update-user-profile', req.body);

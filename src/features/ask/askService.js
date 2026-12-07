@@ -1,4 +1,4 @@
-const { BrowserWindow } = require('electron');
+const { BrowserWindow, systemPreferences } = require('electron');
 const { createStreamingLLM } = require('../common/ai/factory');
 // Lazy require helper to avoid circular dependency issues
 const getWindowManager = () => require('../../window/windowManager');
@@ -33,9 +33,8 @@ try {
     console.warn('[AskService] Screenshot functionality will work with reduced image processing capabilities');
     sharp = null;
 }
-let lastScreenshot = null;
 
-async function captureScreenshot(options = {}) {
+async function captureScreenshot() {
     if (process.platform === 'darwin') {
         try {
             const tempPath = path.join(os.tmpdir(), `screenshot-${Date.now()}.jpg`);
@@ -56,12 +55,6 @@ async function captureScreenshot(options = {}) {
                     const base64 = resizedBuffer.toString('base64');
                     const metadata = await sharp(resizedBuffer).metadata();
 
-                    lastScreenshot = {
-                        base64,
-                        width: metadata.width,
-                        height: metadata.height,
-                        timestamp: Date.now(),
-                    };
 
                     return { success: true, base64, width: metadata.width, height: metadata.height };
                 } catch (sharpError) {
@@ -73,12 +66,6 @@ async function captureScreenshot(options = {}) {
             console.log('[AskService] Using fallback image processing (no resize/compression)');
             const base64 = imageBuffer.toString('base64');
             
-            lastScreenshot = {
-                base64,
-                width: null, // We don't have metadata without sharp
-                height: null,
-                timestamp: Date.now(),
-            };
 
             return { success: true, base64, width: null, height: null };
         } catch (error) {
@@ -138,10 +125,10 @@ class AskService {
         console.log('[AskService] Service instance created.');
     }
 
-    _broadcastState() {
+    _broadcastState(draft = {}) {
         const askWindow = getWindowPool()?.get('ask');
         if (askWindow && !askWindow.isDestroyed()) {
-            askWindow.webContents.send('ask:stateUpdate', this.state);
+            askWindow.webContents.send('ask:stateUpdate', { ...this.state, ...draft });
         }
     }
 
@@ -160,15 +147,23 @@ class AskService {
         }
     }
 
-    async toggleAskButton(inputScreenOnly = false) {
-        const askWindow = getWindowPool()?.get('ask');
-
-        let shouldSendScreenOnly = false;
-        if (inputScreenOnly && this.state.showTextInput && askWindow && askWindow.isVisible()) {
-            shouldSendScreenOnly = true;
-            await this.sendMessage('', []);
+    handleAskShortcut(includeScreenshot) {
+        const win = getWindowPool()?.get('ask');
+        if (!win || win.isDestroyed() || this.state.isLoading || this.state.isStreaming) return;
+        if (win.isVisible() && this.state.showTextInput) {
+            win.webContents.send('ask:submitDraft', includeScreenshot);
             return;
         }
+        const prefillText = win.isVisible() ? '' : this._getLastAccumulatedQuestion();
+        internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
+        this.state.isVisible = true;
+        this.state.showTextInput = true;
+        this.state.requestError = '';
+        this._broadcastState({ prefillText, screenshotForDraft: includeScreenshot });
+    }
+
+    async toggleAskButton() {
+        const askWindow = getWindowPool()?.get('ask');
 
         const hasContent = this.state.isLoading || this.state.isStreaming || (this.state.currentResponse && this.state.currentResponse.length > 0);
 
@@ -193,7 +188,8 @@ class AskService {
                 this.state.prefillText = (wasHidden && !this.state.currentQuestion && !this.state.currentResponse)
                     ? this._getLastAccumulatedQuestion()
                     : '';
-                this._broadcastState();
+                this.state.requestError = '';
+                this._broadcastState({ screenshotForDraft: false });
                 this.state.prefillText = '';
             }
         }
@@ -239,12 +235,13 @@ class AskService {
      * @param {string} userPrompt
      * @returns {Promise<{success: boolean, response?: string, error?: string}>}
      */
-    async sendMessage(userPrompt, conversationHistoryRaw=[]) {
+    async sendMessage(userPrompt, conversationHistoryRaw, includeScreenshot = false) {
         internalBridge.emit('window:requestVisibility', { name: 'ask', visible: true });
         this.state = {
             ...this.state,
             isLoading: true,
             isStreaming: false,
+            requestError: '',
             currentQuestion: userPrompt,
             currentResponse: '',
             showTextInput: false,
@@ -273,10 +270,18 @@ class AskService {
             }
             console.log(`[AskService] Using model: ${modelInfo.model} for provider: ${modelInfo.provider}`);
 
-            const screenshotResult = await captureScreenshot({ quality: 'medium' });
-            const screenshotBase64 = screenshotResult.success ? screenshotResult.base64 : null;
+            let screenshotBase64 = null;
+            if (includeScreenshot === true) {
+                if (process.platform === 'darwin' && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
+                    throw new Error('To attach a screenshot, allow Glass in System Settings → Privacy & Security → Screen & System Audio Recording, then reopen Glass.');
+                }
+                const screenshot = await captureScreenshot();
+                if (!screenshot.success) throw new Error('Glass could not capture the screen. Check screen recording access or send the question without a screenshot.');
+                screenshotBase64 = screenshot.base64;
+            }
 
-            const conversationHistory = this._formatConversationForPrompt(conversationHistoryRaw);
+            const recentTurns = conversationHistoryRaw ?? require('../listen/listenService').getConversationHistory();
+            const conversationHistory = this._formatConversationForPrompt(recentTurns);
             const languageDirective = 'Respond in Russian (русский язык), regardless of the language of the screenshot or conversation history.';
 
             const basePrompt = getSystemPrompt('pickle_glass_analysis', `${languageDirective}\n\n${conversationHistory}`, false);
@@ -336,41 +341,10 @@ class AskService {
                 return { success: true };
 
             } catch (multimodalError) {
-                // 멀티모달 요청이 실패했고 스크린샷이 포함되어 있다면 텍스트만으로 재시도
                 if (screenshotBase64 && this._isMultimodalError(multimodalError)) {
-                    console.log(`[AskService] Multimodal request failed, retrying with text-only: ${multimodalError.message}`);
-                    
-                    // 텍스트만으로 메시지 재구성
-                    const textOnlyMessages = [
-                        { role: 'system', content: systemPrompt },
-                        {
-                            role: 'user',
-                            content: `User Request: ${userPrompt.trim()}`
-                        }
-                    ];
-
-                    const fallbackResponse = await streamingLLM.streamChat(textOnlyMessages);
-                    const usage = trackAcceptedRequest();
-                    const askWin = getWindowPool()?.get('ask');
-
-                    if (!askWin || askWin.isDestroyed()) {
-                        console.error("[AskService] Ask window is not available for fallback response.");
-                        fallbackResponse.body.getReader().cancel();
-                        return { success: false, error: 'Ask window is not available.' };
-                    }
-
-                    const fallbackReader = fallbackResponse.body.getReader();
-                    signal.addEventListener('abort', () => {
-                        console.log(`[AskService] Aborting fallback stream reader. Reason: ${signal.reason}`);
-                        fallbackReader.cancel(signal.reason).catch(() => {});
-                    });
-
-                    await this._processStream(fallbackReader, askWin, sessionId, signal, usage);
-                    return { success: true };
-                } else {
-                    // 다른 종류의 에러이거나 스크린샷이 없었다면 그대로 throw
-                    throw multimodalError;
+                    throw new Error('The model could not process the screenshot. Choose a model that supports images or send your question without a screenshot.', { cause: multimodalError });
                 }
+                throw multimodalError;
             }
 
         } catch (error) {
@@ -380,6 +354,7 @@ class AskService {
                 isLoading: false,
                 isStreaming: false,
                 showTextInput: true,
+                requestError: error.message,
             };
             this._broadcastState();
 

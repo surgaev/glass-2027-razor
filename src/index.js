@@ -355,6 +355,12 @@ function setupWebDataHandlers() {
                     break;
                 
                 // USER
+                case 'get-interface-language':
+                    result = { language: settingsService.getInterfaceLanguage() };
+                    break;
+                case 'set-interface-language':
+                    result = { language: settingsService.setInterfaceLanguage(payload.language) };
+                    break;
                 case 'get-user-profile':
                     // Adapter injects UID
                     result = await userRepository.getById();

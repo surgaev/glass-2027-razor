@@ -1,4 +1,5 @@
-import { html, css, LitElement } from '../../ui/assets/lit-core-2.7.4.min.js';
+import { html, css } from '../../ui/assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 
 const commonSystemShortcuts = new Set([
     'Cmd+Q', 'Cmd+W', 'Cmd+A', 'Cmd+S', 'Cmd+Z', 'Cmd+X', 'Cmd+C', 'Cmd+V', 'Cmd+P', 'Cmd+F', 'Cmd+G', 'Cmd+H', 'Cmd+M', 'Cmd+N', 'Cmd+O', 'Cmd+T',
@@ -7,14 +8,15 @@ const commonSystemShortcuts = new Set([
 
 const displayNameMap = {
     toggleListen: 'Listen / Stop',
-    nextStep: 'Ask Anything',
+    nextStep: 'Ask without screenshot',
+    askWithScreenshot: 'Ask with screenshot',
     moveUp: 'Move Up Window',
     moveDown: 'Move Down Window',
     scrollUp: 'Scroll Up Response',
     scrollDown: 'Scroll Down Response',
   };
 
-export class ShortcutSettingsView extends LitElement {
+export class ShortcutSettingsView extends LocalizedElement {
     static styles = css`
         * { font-family:'Helvetica Neue',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
             cursor:default; user-select:none; box-sizing:border-box; }
@@ -194,7 +196,7 @@ export class ShortcutSettingsView extends LitElement {
             const defaultShortcuts = await window.api.shortcutSettingsView.getDefaultShortcuts();
             this.shortcuts = defaultShortcuts;
         } catch (error) {
-            alert('Failed to load default settings.');
+            alert(t('Failed to load default settings.'));
         }
     }
 
@@ -208,27 +210,27 @@ export class ShortcutSettingsView extends LitElement {
 
     render(){
         if(this.isLoading){
-          return html`<div class="container"><div class="loading-state">Loading Shortcuts...</div></div>`;
+          return html`<div class="container"><div class="loading-state">${t("Loading Shortcuts...")}</div></div>`;
         }
         return html`
           <div class="container">
-            <button class="close-button" @click=${this.handleClose} title="Close">&times;</button>
-            <h1 class="title">Edit Shortcuts</h1>
+            <button class="close-button" @click=${this.handleClose} title=${t("Close")}>&times;</button>
+            <h1 class="title">${t("Edit Shortcuts")}</h1>
     
             <div class="scroll-area">
               ${Object.keys(this.shortcuts).map(key=>html`
                 <div>
                   <div class="shortcut-entry">
-                    <span class="shortcut-name">${this.formatShortcutName(key)}</span>
+                    <span class="shortcut-name">${t(this.formatShortcutName(key))}</span>
     
                     <!-- Edit & Disable 버튼 -->
-                    <button class="action-btn" @click=${()=>this.startCapture(key)}>Edit</button>
-                    <button class="action-btn" @click=${()=>this.disableShortcut(key)}>Disable</button>
+                    <button class="action-btn" @click=${()=>this.startCapture(key)}>${t("Edit")}</button>
+                    <button class="action-btn" @click=${()=>this.disableShortcut(key)}>${t("Disable")}</button>
     
                     <input readonly
                       class="shortcut-input ${this.capturingKey===key?'capturing':''}"
                       .value=${this.shortcuts[key]||''}
-                      placeholder=${this.capturingKey===key?'Press new shortcut…':'Click to edit'}
+                      placeholder=${t(this.capturingKey===key?'Press new shortcut…':'Click to edit')}
                       @click=${()=>this.startCapture(key)}
                       @keydown=${e=>this.handleKeydown(e,key)}
                       @blur=${()=>this.stopCapture()}
@@ -237,7 +239,7 @@ export class ShortcutSettingsView extends LitElement {
     
                   ${this.feedback[key] ? html`
                     <div class="feedback ${this.feedback[key].type}">
-                      ${this.feedback[key].msg}
+                      ${t(this.feedback[key].msg)}
                     </div>` : html`<div class="feedback"></div>`
                   }
                 </div>
@@ -245,9 +247,9 @@ export class ShortcutSettingsView extends LitElement {
             </div>
     
             <div class="actions">
-              <button class="settings-button" @click=${this.handleClose}>Cancel</button>
-              <button class="settings-button danger" @click=${this.handleResetToDefault}>Reset to Default</button>
-              <button class="settings-button primary" @click=${this.handleSave}>Save</button>
+              <button class="settings-button" @click=${this.handleClose}>${t("Cancel")}</button>
+              <button class="settings-button danger" @click=${this.handleResetToDefault}>${t("Reset to Default")}</button>
+              <button class="settings-button primary" @click=${this.handleSave}>${t("Save")}</button>
             </div>
           </div>
         `;

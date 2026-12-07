@@ -12,6 +12,13 @@ contextBridge.exposeInMainWorld('api', {
   
   // Common utilities used across multiple components
   common: {
+    getInterfaceLanguage: () => ipcRenderer.invoke('settings:interface-language'),
+    setInterfaceLanguage: language => ipcRenderer.invoke('settings:set-interface-language', language),
+    onInterfaceLanguageChanged: (callback) => {
+        const listener = (_, language) => callback(language);
+        ipcRenderer.on('interface-language-changed', listener);
+        return () => ipcRenderer.removeListener('interface-language-changed', listener);
+    },
     // User & Auth
     getCurrentUser: () => ipcRenderer.invoke('get-current-user'),
 
@@ -134,6 +141,7 @@ contextBridge.exposeInMainWorld('api', {
     checkSystemPermissions: () => ipcRenderer.invoke('check-system-permissions'),
     requestMicrophonePermission: () => ipcRenderer.invoke('request-microphone-permission'),
     openSystemPreferences: (preference) => ipcRenderer.invoke('open-system-preferences', preference),
+    continueWithMicrophoneOnly: () => ipcRenderer.invoke('permissions:microphoneOnly'),
     markKeychainCompleted: () => ipcRenderer.invoke('mark-keychain-completed'),
     checkKeychainCompleted: (uid) => ipcRenderer.invoke('check-keychain-completed', uid),
     initializeEncryptionKey: () => ipcRenderer.invoke('initialize-encryption-key') // New for keychain
@@ -154,7 +162,9 @@ contextBridge.exposeInMainWorld('api', {
     adjustWindowHeight: (winName, height) => ipcRenderer.invoke('adjust-window-height', { winName, height }),
     
     // Message Handling
-    sendMessage: (text) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text),
+    sendMessage: (text, includeScreenshot = false) => ipcRenderer.invoke('ask:sendQuestionFromAsk', text, includeScreenshot),
+    onSubmitDraft: (callback) => ipcRenderer.on('ask:submitDraft', callback),
+    removeOnSubmitDraft: (callback) => ipcRenderer.removeListener('ask:submitDraft', callback),
 
     // Listeners
     onAskStateUpdate: (callback) => ipcRenderer.on('ask:stateUpdate', callback),

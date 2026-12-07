@@ -1,7 +1,8 @@
 import { whisperModels, defaultWhisperModel } from '../../features/common/config/whisperModels';
-import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 
-export class ApiKeyHeader extends LitElement {
+export class ApiKeyHeader extends LocalizedElement {
     //////// after_modelStateService ////////
     static properties = {
         llmApiKey: { type: String },
@@ -1812,11 +1813,11 @@ export class ApiKeyHeader extends LitElement {
     }
 
     _renderInstallRequiredState() {
-        return html` <button class="ollama-action-button install" @click=${this.ensureOllamaReadyWithUI}>Install Ollama</button> `;
+        return html` <button class="ollama-action-button install" @click=${this.ensureOllamaReadyWithUI}>${t("Install Ollama")}</button> `;
     }
 
     _renderStartRequiredState() {
-        return html` <button class="ollama-action-button start" @click=${this.ensureOllamaReadyWithUI}>Start Ollama Service</button> `;
+        return html` <button class="ollama-action-button start" @click=${this.ensureOllamaReadyWithUI}>${t("Start Ollama Service")}</button> `;
     }
 
     _renderReadyState() {
@@ -1825,7 +1826,7 @@ export class ApiKeyHeader extends LitElement {
             <input
                 type="text"
                 class="api-input"
-                placeholder="Model name (press Enter to install)"
+                placeholder=${t("Model name (press Enter to install)")}
                 .value=${this.selectedLlmModel}
                 @input=${this.handleModelInput}
                 @keypress=${this.handleModelKeyPress}
@@ -1837,7 +1838,7 @@ export class ApiKeyHeader extends LitElement {
                 ${this.getCombinedModelSuggestions().map(
                     model => html`
                         <option value=${model.name}>
-                            ${model.name} ${model.status === 'installed' ? '✓ Installed' : model.status === 'history' ? '📝 Recent' : '- Available'}
+                            ${model.name} ${t(model.status === 'installed' ? '✓ Installed' : model.status === 'history' ? '📝 Recent' : '- Available')}
                         </option>
                     `
                 )}
@@ -1865,16 +1866,16 @@ export class ApiKeyHeader extends LitElement {
     _renderFailedState(state) {
         return html`
             <div style="margin-top: 6px; padding: 8px; background: rgba(239,68,68,0.1); border-radius: 8px;">
-                <div style="font-size: 11px; color: rgba(239,68,68,0.8); margin-bottom: 4px; text-align: center;">Connection failed</div>
+                <div style="font-size: 11px; color: rgba(239,68,68,0.8); margin-bottom: 4px; text-align: center;">${t("Connection failed")}</div>
                 <div style="font-size: 10px; color: rgba(239,68,68,0.6); text-align: center; margin-bottom: 6px;">
-                    ${state.message || 'Unknown error'}
+                    ${t(state.message || 'Unknown error')}
                 </div>
                 <button
                     class="action-button"
                     style="width: 100%; height: 28px; font-size: 10px; background: rgba(239,68,68,0.2);"
                     @click=${() => this._initializeOllamaConnection()}
                 >
-                    Retry Connection
+                    ${t("Retry Connection")}
                 </button>
             </div>
         `;
@@ -1896,7 +1897,7 @@ export class ApiKeyHeader extends LitElement {
     _renderUnknownState() {
         return html`
             <div style="margin-top: 6px; padding: 8px; background: rgba(255,200,0,0.1); border-radius: 8px;">
-                <div style="font-size: 11px; color: rgba(255,200,0,0.8); text-align: center;">Unknown state - Please refresh</div>
+                <div style="font-size: 11px; color: rgba(255,200,0,0.8); text-align: center;">${t("Unknown state - Please refresh")}</div>
             </div>
         `;
     }
@@ -1940,15 +1941,15 @@ export class ApiKeyHeader extends LitElement {
                 <div class="header">
                     <div class="back-button" @click=${this.handleBack}>
                         <i class="arrow-icon-left"></i>
-                        <div class="back-button-text">Back</div>
+                        <div class="back-button-text">${t("Back")}</div>
                     </div>
-                    <div class="title">Use Personal API keys</div>
+                    <div class="title">${t("Use Personal API keys")}</div>
                 </div>
 
                 <!-- LLM Section -->
                 <div class="section">
                     <div class="row">
-                        <div class="label">1. Select LLM Provider</div>
+                        <div class="label">${t("1. Select LLM Provider")}</div>
                         <div class="provider-selector">
                             ${this.providers.llm.map(
                                 p => html`
@@ -1964,7 +1965,7 @@ export class ApiKeyHeader extends LitElement {
                         </div>
                     </div>
                     <div class="row">
-                        <div class="label">2. Enter API Key</div>
+                        <div class="label">${t("2. Enter API Key")}</div>
                         ${this.llmProvider === 'ollama'
                             ? this._renderOllamaStateUI()
                             : html`
@@ -1972,7 +1973,7 @@ export class ApiKeyHeader extends LitElement {
                                       <input
                                           type="password"
                                           class="api-input ${this.llmError ? 'invalid' : ''}"
-                                          placeholder="Enter your ${llmProviderName} API key"
+                                          placeholder=${`${t('Enter API key for')} ${llmProviderName}`}
                                           .value=${this.llmApiKey}
                                           @input=${e => {
                                               this.llmApiKey = e.target.value;
@@ -1980,7 +1981,7 @@ export class ApiKeyHeader extends LitElement {
                                           }}
                                           ?disabled=${this.isLoading}
                                       />
-                                      ${this.llmError ? html`<div class="inline-error-message">${this.llmError}</div>` : ''}
+                                      ${this.llmError ? html`<div class="inline-error-message">${t(this.llmError)}</div>` : ''}
                                   </div>
                               `}
                     </div>
@@ -1989,7 +1990,7 @@ export class ApiKeyHeader extends LitElement {
                 <!-- STT Section -->
                 <div class="section">
                     <div class="row">
-                        <div class="label">3. Select STT Provider</div>
+                        <div class="label">${t("3. Select STT Provider")}</div>
                         <div class="provider-selector">
                             ${this.providers.stt.map(
                                 p => html`
@@ -2005,11 +2006,11 @@ export class ApiKeyHeader extends LitElement {
                         </div>
                     </div>
                     <div class="row">
-                        <div class="label">4. Enter STT API Key</div>
+                        <div class="label">${t("4. Enter STT API Key")}</div>
                         ${this.sttProvider === 'ollama'
                             ? html`
                                   <div class="api-input" style="background: transparent; border: none; text-align: right; color: #a0a0a0;">
-                                      STT not supported by Ollama
+                                      ${t("STT not supported by Ollama")}
                                   </div>
                               `
                             : this.sttProvider === 'whisper'
@@ -2024,10 +2025,10 @@ export class ApiKeyHeader extends LitElement {
                                             }}
                                             ?disabled=${this.isLoading}
                                         >
-                                            <option value="">Select a model...</option>
+                                            <option value="">${t("Select a model...")}</option>
                                             ${whisperModels.map(model => html` <option value="${model.id}">${model.name}</option> `)}
                                         </select>
-                                        ${this.sttError ? html`<div class="inline-error-message">${this.sttError}</div>` : ''}
+                                        ${this.sttError ? html`<div class="inline-error-message">${t(this.sttError)}</div>` : ''}
                                     </div>
                                 `
                               : html`
@@ -2035,7 +2036,7 @@ export class ApiKeyHeader extends LitElement {
                                         <input
                                             type="password"
                                             class="api-input ${this.sttError ? 'invalid' : ''}"
-                                            placeholder="Enter your STT API key"
+                                            placeholder=${t("Enter your STT API key")}
                                             .value=${this.sttApiKey}
                                             @input=${e => {
                                                 this.sttApiKey = e.target.value;
@@ -2043,7 +2044,7 @@ export class ApiKeyHeader extends LitElement {
                                             }}
                                             ?disabled=${this.isLoading}
                                         />
-                                        ${this.sttError ? html`<div class="inline-error-message">${this.sttError}</div>` : ''}
+                                        ${this.sttError ? html`<div class="inline-error-message">${t(this.sttError)}</div>` : ''}
                                     </div>
                                 `}
                     </div>
@@ -2051,30 +2052,30 @@ export class ApiKeyHeader extends LitElement {
                 <div class="confirm-button-container">
                     <button class="confirm-button" @click=${this.handleSubmit} ?disabled=${isButtonDisabled}>
                         ${this.isLoading
-                            ? 'Setting up...'
+                            ? t('Setting up...')
                             : this.installingModel
-                              ? `Installing ${this.installingModel}...`
+                              ? `${t('Installing')} ${this.installingModel}…`
                               : Object.keys(this.whisperInstallingModels).length > 0
-                                ? `Downloading...`
-                                : 'Confirm'}
+                                ? t('Downloading...')
+                                : t('Confirm')}
                     </button>
                 </div>
 
                 <div class="footer">
-                    Get your API key from: OpenAI | Google | Anthropic
+                    ${t("Get your API key from: OpenAI | Google | Anthropic")}
                     <br />
 
-                    <span class="footer-link" @click=${this.openPrivacyPolicy}>Data &amp; privacy</span>
+                    <span class="footer-link" @click=${this.openPrivacyPolicy}>${t("Data & privacy")}</span>
                 </div>
 
                 <div class="error-message ${this.shouldFadeMessage('error') ? 'message-fade-out' : ''}" @animationend=${this.handleMessageFadeEnd}>
-                    ${this.errorMessage}
+                    ${t(this.errorMessage)}
                 </div>
                 <div
                     class="success-message ${this.shouldFadeMessage('success') ? 'message-fade-out' : ''}"
                     @animationend=${this.handleMessageFadeEnd}
                 >
-                    ${this.successMessage}
+                    ${t(this.successMessage)}
                 </div>
             </div>
         `;

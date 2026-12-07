@@ -17,6 +17,8 @@ const encryptionService = require('../features/common/services/encryptionService
 module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
+    ipcMain.handle('settings:interface-language', () => settingsService.getInterfaceLanguage());
+    ipcMain.handle('settings:set-interface-language', (_, language) => settingsService.setInterfaceLanguage(language));
     // Settings Service
     ipcMain.handle('settings:get-selected-preset', () => settingsService.getSelectedPresetId());
     ipcMain.handle('settings:set-selected-preset', (_, id) => settingsService.setSelectedPresetId(id));
@@ -45,6 +47,7 @@ module.exports = {
     ipcMain.handle('check-system-permissions', async () => await permissionService.checkSystemPermissions());
     ipcMain.handle('request-microphone-permission', async () => await permissionService.requestMicrophonePermission());
     ipcMain.handle('open-system-preferences', async (event, section) => await permissionService.openSystemPreferences(section));
+    ipcMain.handle('permissions:microphoneOnly', () => permissionService.continueWithMicrophoneOnly());
     ipcMain.handle('mark-keychain-completed', async () => await permissionService.markKeychainCompleted());
     ipcMain.handle('check-keychain-completed', async () => await permissionService.checkKeychainCompleted());
     ipcMain.handle('initialize-encryption-key', async () => {
@@ -85,7 +88,7 @@ module.exports = {
     ipcMain.handle('ollama:shutdown', async (event, force = false) => await ollamaService.handleShutdown(force));
 
     // Ask
-    ipcMain.handle('ask:sendQuestionFromAsk', async (event, userPrompt) => await askService.sendMessage(userPrompt));
+    ipcMain.handle('ask:sendQuestionFromAsk', async (event, userPrompt, includeScreenshot) => await askService.sendMessage(userPrompt, undefined, includeScreenshot === true));
     ipcMain.handle('ask:sendQuestionFromSummary', async (event, userPrompt) => await askService.sendMessage(userPrompt));
     ipcMain.handle('ask:toggleAskButton', async () => await askService.toggleAskButton());
     ipcMain.handle('ask:closeAskWindow',  async () => await askService.closeAskWindow());

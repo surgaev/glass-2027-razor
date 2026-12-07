@@ -1,5 +1,6 @@
-'use client';
+'use client'
 
+import { useLanguage } from '@/utils/language'
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Image from 'next/image';
@@ -126,6 +127,7 @@ const IconComponent = memo<{
 IconComponent.displayName = 'IconComponent';
 
 const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps) => {
+    const { language, t } = useLanguage();
     const pathname = usePathname();
 
     const { isAnimating, getTextAnimationStyle, sidebarContainerStyle, getTextContainerStyle, getUniformTextStyle } =
@@ -174,8 +176,15 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 ariaLabel: 'Glass releases on GitHub (opens in a new tab)',
                 external: true,
             },
+            ...(language === 'ru' ? [{
+                href: 'https://surgaev.ru/razor/',
+                icon: '/linkout.svg',
+                text: 'Glass website',
+                ariaLabel: 'Glass website (opens in a new tab)',
+                external: true,
+            }] : []),
         ],
-        []
+        [language]
     );
 
     const toggleSidebar = useCallback(() => {
@@ -210,8 +219,8 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                             onClick={item.action}
                             onKeyDown={e => handleKeyDown(e, item.action)}
                             className={`${baseButtonClasses} ${getStateClasses(false)}`}
-                            title={isCollapsed ? item.name : undefined}
-                            aria-label={item.ariaLabel || item.name}
+                            title={isCollapsed ? t(item.name) : undefined}
+                            aria-label={t(item.ariaLabel || item.name)}
                             style={{ willChange: 'background-color, color' }}
                         >
                             <div className="shrink-0 flex items-center justify-center w-5 h-5">
@@ -220,7 +229,7 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
 
                             <div className="ml-[12px] overflow-hidden" style={getTextContainerStyle()}>
                                 <span className="block text-left" style={getUniformTextStyle()}>
-                                    {item.name}
+                                    {t(item.name)}
                                 </span>
                             </div>
                         </button>
@@ -239,8 +248,8 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out
                         ${isCollapsed ? '' : ''}
                       `}
-                        title={isCollapsed ? item.name : undefined}
-                        aria-label={item.ariaLabel || item.name}
+                        title={isCollapsed ? t(item.name) : undefined}
+                        aria-label={t(item.ariaLabel || item.name)}
                         style={{ willChange: 'background-color, color' }}
                     >
                         <div className="shrink-0 flex items-center justify-center w-5 h-5">
@@ -249,7 +258,7 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
 
                         <div className="ml-[12px] overflow-hidden" style={getTextContainerStyle()}>
                             <span className="block text-left" style={getUniformTextStyle()}>
-                                {item.name}
+                                {t(item.name)}
                             </span>
                         </div>
                     </Link>
@@ -257,6 +266,7 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             );
         },
         [
+            t,
             pathname,
             isCollapsed,
             handleKeyDown,
@@ -270,48 +280,46 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
             className={`flex h-full flex-col bg-white border-r py-3 px-2 border-[#e5e5e5] relative ${isCollapsed ? 'w-[60px]' : 'w-[220px]'}`}
             style={sidebarContainerStyle}
             role="navigation"
-            aria-label="main navigation"
+            aria-label={t("main navigation")}
             aria-expanded={!isCollapsed}
         >
             <header className={`group relative h-6 flex shrink-0 items-center justify-between`}>
                 {isCollapsed ? (
-                    <button onClick={toggleSidebar} aria-label="Open sidebar" className="mx-auto font-semibold text-gray-900">R</button>
+                    <button onClick={toggleSidebar} aria-label={t("Open sidebar")} className="mx-auto font-semibold text-gray-900">R</button>
                 ) : (
                     <>
-                        <Link href="/activity?view=meetings" aria-label="Razor — Meeting Notes" className="px-3 font-semibold text-gray-900">Razor</Link>
+                        <Link href="/activity?view=meetings" aria-label={t("Razor — Meeting Notes")} className="px-3 font-semibold text-gray-900">Razor</Link>
                         <button
                             onClick={toggleSidebar}
                             onKeyDown={e => handleKeyDown(e, toggleSidebar)}
                             className={`${
                                 isCollapsed ? '' : ''
                             } text-gray-500 hover:text-gray-800 p-1 rounded-[4px] hover:bg-[#f7f7f7] h-6 w-6 transition-colors focus:outline-none`}
-                            aria-label="Close sidebar"
+                            aria-label={t("Close sidebar")}
                         >
-                            <Image src="/unfold.svg" alt="Close" width={16} height={16} className="transform rotate-180" />
+                            <Image src="/unfold.svg" alt={t("Close")} width={16} height={16} className="transform rotate-180" />
                         </button>
                     </>
                 )}
             </header>
 
-            <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-8" role="navigation" aria-label="Main menu">
+            <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto pt-8" role="navigation" aria-label={t("Main menu")}>
                 <ul role="list" className="flex flex-1 flex-col">
                     <li>
                         <ul role="list" className="">
                             {navigation.map(renderNavigationItem)}
                             <li className="mt-4 border-t border-gray-200 pt-3">
-                                <h2 id="sidebar-settings" className={isCollapsed ? 'sr-only' : 'mb-1 px-3 text-xs font-semibold text-gray-600'}>
-                                    Settings
-                                </h2>
+                                <h2 id="sidebar-settings" className={isCollapsed ? 'sr-only' : 'mb-1 px-3 text-xs font-semibold text-gray-600'}>{t("Settings")} </h2>
                                 <ul aria-labelledby="sidebar-settings" className={isCollapsed ? '' : 'ml-3 border-l border-gray-200 pl-1'}>
                                     {settingsLinks.map(item => (
                                         <li key={item.href}>
                                             <Link href={item.href}
                                                 aria-current={pathname === item.href ? 'page' : undefined}
-                                                aria-label={item.name}
-                                                title={isCollapsed ? item.name : undefined}
+                                                aria-label={t(item.name)}
+                                                title={isCollapsed ? t(item.name) : undefined}
                                                 className={`flex items-center rounded-md py-2 text-[13px] text-gray-800 hover:bg-gray-100 aria-[current=page]:bg-gray-100 focus-visible:outline focus-visible:outline-2 ${isCollapsed ? 'justify-center' : 'gap-2 px-3'}`}>
                                                 <Image src={item.icon} alt="" width={16} height={16} className="shrink-0" />
-                                                {!isCollapsed && <span>{item.name}</span>}
+                                                {!isCollapsed && <span>{t(item.name)}</span>}
                                             </Link>
                                         </li>
                                     ))}
@@ -327,22 +335,20 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                     className={`${
                         isCollapsed ? '' : 'opacity-0'
                     } "absolute inset-0 flex items-center justify-center w-full h-[36px] mb-[8px] rounded-[20px] flex justify-center items-center text-gray-500 hover:text-gray-800 rounded-md scale-90 group-hover:opacity-100 group-hover:scale-100 transition-all duration-300 ease-out focus:outline-none`}
-                    aria-label="Open sidebar"
+                    aria-label={t("Open sidebar")}
                 >
                     <div className="w-[36px] h-[36px] flex items-center justify-center bg-[#f7f7f7] rounded-[20px]">
-                        <Image src="/unfold.svg" alt="Open" width={18} height={18} className="h-4.5 w-4.5" />
+                        <Image src="/unfold.svg" alt={t("Open")} width={18} height={18} className="h-4.5 w-4.5" />
                     </div>
                 </button>
 
                 {!isCollapsed && (
                     <div className="px-2.5 py-2 text-center">
-                        <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-800">
-                            On this Mac
-                        </span>
+                        <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-800">{t("On this Mac")} </span>
                     </div>
                 )}
 
-                <div className="mt-auto space-y-[0px]" role="navigation" aria-label="Additional links">
+                <div className="mt-auto space-y-[0px]" role="navigation" aria-label={t("Additional links")}>
                     {bottomItems.map(item => (
                         <Link
                             key={item.text}
@@ -356,13 +362,13 @@ const SidebarComponent = ({ isCollapsed, onToggle, onSearchClick }: SidebarProps
                 transition-colors duration-${ANIMATION_DURATION.COLOR_TRANSITION} ease-out 
                 focus:outline-none
               `}
-                            title={isCollapsed ? item.text : undefined}
-                            aria-label={item.ariaLabel}
+                            title={isCollapsed ? t(item.text) : undefined}
+                            aria-label={t(item.ariaLabel || '')}
                             style={{ willChange: 'background-color, color' }}
                         >
                             <div className={isCollapsed ? 'hidden' : 'overflow-hidden'}>
                                 <span className="" style={getUniformTextStyle()}>
-                                    {item.text}
+                                    {t(item.text)}
                                 </span>
                             </div>
                             <div className="shrink-0 flex items-center justify-center w-4 h-4">

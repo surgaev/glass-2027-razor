@@ -1,7 +1,8 @@
 import './LocalModelSetup.js';
-import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 
-export class WelcomeHeader extends LitElement {
+export class WelcomeHeader extends LocalizedElement {
     static styles = css`
         :host {
             display: block;
@@ -221,8 +222,8 @@ export class WelcomeHeader extends LitElement {
             <div class="container">
                 <button class="close-button" @click=${this.handleClose}>×</button>
                 <div class="header-section">
-                    <div class="title">${this.showLocalSetup ? 'Local AI setup' : 'Welcome to Glass'}</div>
-                    <div class="subtitle">${this.showLocalSetup ? 'Ollama runs Gemma on your Mac.' : 'Choose how to connect your AI model'}</div>
+                    <div class="title">${t(this.showLocalSetup ? 'Local AI setup' : 'Welcome to Glass')}</div>
+                    <div class="subtitle">${t(this.showLocalSetup ? 'Ollama runs Gemma on your Mac.' : 'Choose how to connect your AI model')}</div>
                 </div>
                 ${this.showLocalSetup ? html`
                     <local-model-setup @local-setup-back=${() => this.toggleLocalSetup(false)}
@@ -232,28 +233,28 @@ export class WelcomeHeader extends LitElement {
                     <div class="option-card">
                         <div class="divider"></div>
                         <div class="option-content">
-                            <div class="option-title">Local AI with Gemma 4</div>
-                            <div class="option-description">Glass uses Ollama to run Gemma on your Mac. Get meeting summaries and Ask answers with no API fees. You can select Gemma later in Settings.</div>
+                            <div class="option-title">${t("Local AI with Gemma 4")}</div>
+                            <div class="option-description">${t("Glass uses Ollama to run Gemma on your Mac. Get meeting summaries and Ask answers with no API fees. You can select Gemma later in Settings.")}</div>
                         </div>
-                        <button class="action-button primary" @click=${() => this.toggleLocalSetup(true)}><span class="button-text">Set up local AI</span></button>
+                        <button class="action-button primary" @click=${() => this.toggleLocalSetup(true)}><span class="button-text">${t("Set up local AI")}</span></button>
                     </div>` : ''}
                 <div class="option-card">
                     <div class="divider"></div>
                     <div class="option-content">
-                        <div class="option-title">Choose your models</div>
+                        <div class="option-title">${t("Choose your models")}</div>
                         <div class="option-description">
-                            Choose local models or connect a cloud provider with your API key.
+                            ${t("Choose local models or connect a cloud provider with your API key.")}
                         </div>
                     </div>
                     <button class="action-button" @click=${this.apiKeyCallback}>
-                        <div class="button-text">Set up models</div>
+                        <div class="button-text">${t("Set up models")}</div>
                         <div class="button-icon"><div class="arrow-icon"></div></div>
                     </button>
                 </div>
                 `}
                 <div class="footer">
 
-                    <span class="footer-link" @click=${this.openPrivacyPolicy}>Data &amp; privacy</span>
+                    <span class="footer-link" @click=${this.openPrivacyPolicy}>${t("Data &amp; privacy")}</span>
                 </div>
             </div>
         `;

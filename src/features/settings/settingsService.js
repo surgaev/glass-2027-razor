@@ -479,7 +479,23 @@ function notifyPresetUpdate(action, presetId, title = null) {
     windowNotificationManager.notifyRelevantWindows('presets-updated', data);
 }
 
+function getInterfaceLanguage() {
+    return store.get('interfaceLanguage') === 'ru' ? 'ru' : 'en';
+}
+
+function setInterfaceLanguage(language) {
+    if (!['en', 'ru'].includes(language)) throw new Error('Unsupported interface language');
+    store.set('interfaceLanguage', language);
+    for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
+            win.webContents.send('interface-language-changed', language);
+        }
+    }
+    return language;
+}
+
 module.exports = {
+    getInterfaceLanguage, setInterfaceLanguage,
     initialize,
     cleanup,
     notifyPresetUpdate,

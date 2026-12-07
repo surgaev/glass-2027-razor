@@ -492,7 +492,7 @@ async function startCapture(screenshotIntervalSeconds = 5, imageQuality = 'mediu
             }
             ////////// for index & subjects //////////
 
-            console.log('macOS screen capture started - audio handled by SystemAudioDump');
+            console.log(audioResult.microphoneOnly ? 'Microphone-only capture started' : 'Microphone and system audio capture started');
         } else if (isLinux) {
 
             const sessionActive = await window.api.listenCapture.isSessionActive();

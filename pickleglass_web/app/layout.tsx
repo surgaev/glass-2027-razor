@@ -1,4 +1,5 @@
 import './globals.css'
+import { LanguageProvider } from '@/utils/language'
 import { Inter } from 'next/font/google'
 import ClientLayout from '@/components/ClientLayout'
 
@@ -17,9 +18,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        <ClientLayout>
+        <LanguageProvider><ClientLayout>
           {children}
-        </ClientLayout>
+        </ClientLayout></LanguageProvider>
       </body>
     </html>
   )

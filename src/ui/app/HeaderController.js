@@ -64,6 +64,9 @@ class HeaderTransitionManager {
                 this.headerContainer.appendChild(this.permissionHeader);
             } else {
                 this.mainHeader = document.createElement('main-header');
+                this.mainHeader.addEventListener('request-resize', ({ detail }) => {
+                    window.api?.headerController.resizeHeaderWindow({ ...detail, animate: false }).catch(console.warn);
+                });
                 this.headerContainer.appendChild(this.mainHeader);
                 this.mainHeader.startSlideInAnimation?.();
             }
@@ -196,12 +199,12 @@ class HeaderTransitionManager {
             }
         }
 
-        let initialHeight = 220;
+        let initialHeight = 310;
         if (window.api) {
             try {
                 const userState = await window.api.common.getCurrentUser();
                 if (userState.mode === 'firebase') {
-                    initialHeight = 280;
+                    initialHeight = 370;
                 }
             } catch (e) {
                 console.error('Could not get user state for resize', e);
@@ -212,19 +215,8 @@ class HeaderTransitionManager {
         this.ensureHeader('permission');
     }
 
-    async transitionToMainHeader(animate = true) {
-        if (this.currentHeaderType === 'main') {
-            return this._resizeForMain();
-        }
-
-        await this._resizeForMain();
+    transitionToMainHeader() {
         this.ensureHeader('main');
-    }
-
-    async _resizeForMain() {
-        if (!window.api) return;
-        console.log('[HeaderController] _resizeForMain: Resizing window to 353x47');
-        return window.api.headerController.resizeHeaderWindow({ width: 353, height: 47 }).catch(() => {});
     }
 
     async _resizeForApiKey(height = 370) {
@@ -235,7 +227,7 @@ class HeaderTransitionManager {
 
     async _resizeForPermissionHeader(height) {
         if (!window.api) return;
-        const finalHeight = height || 220;
+        const finalHeight = height || 310;
         return window.api.headerController.resizeHeaderWindow({ width: 285, height: finalHeight })
             .catch(() => {});
     }

@@ -1,6 +1,7 @@
-import { html, css, LitElement } from '../assets/lit-core-2.7.4.min.js';
+import { html, css } from '../assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 
-export class MainHeader extends LitElement {
+export class MainHeader extends LocalizedElement {
     static properties = {
         isTogglingSession: { type: Boolean, state: true },
         shortcuts: { type: Object, state: true },
@@ -41,6 +42,8 @@ export class MainHeader extends LitElement {
         .header {
             -webkit-app-region: drag;
             width: max-content;
+            min-width: 353px;
+            flex: none;
             height: 47px;
             padding: 2px 10px 2px 13px;
             background: transparent;
@@ -87,7 +90,7 @@ export class MainHeader extends LitElement {
             background: transparent;
             border-radius: 9000px;
             justify-content: center;
-            width: 78px;
+            min-width: 78px;
             align-items: center;
             gap: 6px;
             display: flex;
@@ -223,7 +226,7 @@ export class MainHeader extends LitElement {
             font-size: 12px;
             font-family: 'Helvetica Neue', sans-serif;
             font-weight: 500; /* Medium */
-            word-wrap: break-word;
+            white-space: nowrap;
         }
 
         .icon-container {
@@ -469,6 +472,18 @@ export class MainHeader extends LitElement {
 
     connectedCallback() {
         super.connectedCallback();
+        this.updateComplete.then(() => {
+            if (!this.isConnected || this.sizeObserver) return;
+            const bar = this.renderRoot.querySelector('.header');
+            this.sizeObserver = new ResizeObserver(([entry]) => {
+                if (!this.isConnected) return;
+                const { inlineSize, blockSize } = entry.borderBoxSize[0];
+                this.dispatchEvent(new CustomEvent('request-resize', {
+                    detail: { width: Math.ceil(inlineSize), height: Math.ceil(blockSize) },
+                }));
+            });
+            this.sizeObserver.observe(bar, { box: 'border-box' });
+        });
         this.addEventListener('animationend', this.handleAnimationEnd);
 
         if (window.api) {
@@ -497,6 +512,8 @@ export class MainHeader extends LitElement {
 
     disconnectedCallback() {
         super.disconnectedCallback();
+        this.sizeObserver?.disconnect();
+        this.sizeObserver = null;
         this.removeEventListener('animationend', this.handleAnimationEnd);
         
         if (this.animationEndTimer) {
@@ -622,7 +639,7 @@ export class MainHeader extends LitElement {
                         `
                         : html`
                             <div class="action-text">
-                                <div class="action-text-content">${listenButtonText}</div>
+                                <div class="action-text-content">${t(listenButtonText)}</div>
                             </div>
                             <div class="listen-icon">
                                 ${showStopIcon
@@ -644,7 +661,7 @@ export class MainHeader extends LitElement {
 
                 <div class="header-actions ask-action" @click=${() => this._handleAskClick()}>
                     <div class="action-text">
-                        <div class="action-text-content">Ask</div>
+                        <div class="action-text-content">${t("Ask")}</div>
                     </div>
                     <div class="icon-container">
                         ${this.renderShortcut(this.shortcuts.nextStep)}
@@ -653,7 +670,7 @@ export class MainHeader extends LitElement {
 
                 <div class="header-actions" @click=${() => this._handleToggleAllWindowsVisibility()}>
                     <div class="action-text">
-                        <div class="action-text-content">Show/Hide</div>
+                        <div class="action-text-content">${t("Show/Hide")}</div>
                     </div>
                     <div class="icon-container">
                         ${this.renderShortcut(this.shortcuts.toggleVisibility)}
@@ -662,6 +679,8 @@ export class MainHeader extends LitElement {
 
                 <button 
                     class="settings-button"
+                    aria-label=${t("Settings")}
+                    @click=${this.showSettingsWindow}
                     @mouseenter=${(e) => this.showSettingsWindow(e.currentTarget)}
                     @mouseleave=${() => this.hideSettingsWindow()}
                 >

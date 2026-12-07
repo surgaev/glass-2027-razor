@@ -67,6 +67,7 @@ class ShortcutsService {
             toggleClickThrough: isMac ? 'Cmd+M' : 'Ctrl+M',
             toggleListen: isMac ? 'Cmd+Shift+Enter' : 'Ctrl+Shift+Enter',
             nextStep: isMac ? 'Cmd+Enter' : 'Ctrl+Enter',
+            askWithScreenshot: isMac ? 'Cmd+Alt+Enter' : 'Ctrl+Alt+Enter',
             manualScreenshot: isMac ? 'Cmd+Shift+S' : 'Ctrl+Shift+S',
             previousResponse: isMac ? 'Cmd+[' : 'Ctrl+[',
             nextResponse: isMac ? 'Cmd+]' : 'Ctrl+]',
@@ -94,7 +95,7 @@ class ShortcutsService {
         let needsUpdate = false;
         for (const action in defaults) {
             if (!Object.hasOwn(keybinds, action)) {
-                keybinds[action] = defaults[action];
+                keybinds[action] = Object.values(keybinds).includes(defaults[action]) ? '' : defaults[action];
                 needsUpdate = true;
             }
         }
@@ -220,7 +221,10 @@ class ShortcutsService {
                     callback = () => this.toggleAllWindowsVisibility();
                     break;
                 case 'nextStep':
-                    callback = () => askService.toggleAskButton(true);
+                    callback = () => askService.handleAskShortcut(false);
+                    break;
+                case 'askWithScreenshot':
+                    callback = () => askService.handleAskShortcut(true);
                     break;
                 case 'scrollUp':
                     callback = () => {

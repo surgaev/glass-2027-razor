@@ -1,7 +1,14 @@
 const { systemPreferences, shell, desktopCapturer } = require('electron');
 const permissionRepository = require('../repositories/permission');
 
+const Store = require('electron-store');
+const preferences = new Store();
+
 class PermissionService {
+  continueWithMicrophoneOnly() {
+    preferences.set('permissions.microphoneOnly', true);
+  }
+
   _getAuthService() {
     return require('./authService');
   }
@@ -19,7 +26,8 @@ class PermissionService {
         permissions.microphone = systemPreferences.getMediaAccessStatus('microphone');
         permissions.screen = systemPreferences.getMediaAccessStatus('screen');
         permissions.keychain = await this.checkKeychainCompleted(this._getAuthService().getCurrentUserId()) ? 'granted' : 'unknown';
-        permissions.needsSetup = permissions.microphone !== 'granted' || permissions.screen !== 'granted' || permissions.keychain !== 'granted';
+        permissions.needsSetup = permissions.microphone !== 'granted' || permissions.keychain !== 'granted' ||
+          (permissions.screen !== 'granted' && !preferences.get('permissions.microphoneOnly', false));
       } else {
         permissions.microphone = 'granted';
         permissions.screen = 'granted';
@@ -85,7 +93,7 @@ class PermissionService {
           console.log('[Permissions] Screen capture request triggered (expected to fail):', captureError.message);
         }
         
-        // await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
       }
       return { success: true };
     } catch (error) {

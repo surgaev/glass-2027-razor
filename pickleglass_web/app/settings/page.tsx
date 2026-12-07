@@ -1,10 +1,20 @@
 'use client'
 
+import { useLanguage } from '@/utils/language'
 import { useState, useEffect } from 'react'
 import { getUserProfile, updateUserProfile, checkApiKeyStatus, saveApiKey } from '@/utils/api'
 import SettingsNav from '@/components/SettingsNav'
 
 export default function SettingsPage() {
+  const { t, language, save } = useLanguage()
+  const [savingLanguage, setSavingLanguage] = useState(false)
+  async function changeLanguage(next: 'en' | 'ru') {
+    setSavingLanguage(true)
+    setError('')
+    try { await save(next) }
+    catch { setError('Could not save the language. Try again.') }
+    finally { setSavingLanguage(false) }
+  }
   const [displayNameInput, setDisplayNameInput] = useState('')
   const [savedName, setSavedName] = useState('')
   const [hasApiKey, setHasApiKey] = useState<boolean | null>(null)
@@ -51,11 +61,21 @@ export default function SettingsPage() {
   return (
     <div className="bg-stone-50 min-h-screen px-8 py-8">
       <SettingsNav active="profile" />
-      {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-4 text-red-700">{t(error)}</p>}
       <div className="space-y-6 max-w-3xl">
+        <section className="bg-white border border-gray-200 rounded-lg p-6">
+          <label htmlFor="interface-language" className="block text-lg font-semibold">{t("Interface language")}</label>
+          <p className="my-2 text-sm text-gray-600">{t("Language for Glass and this dashboard.")}</p>
+          <select id="interface-language" value={language} disabled={savingLanguage}
+            onChange={event => changeLanguage(event.target.value as 'en' | 'ru')}
+            className="border rounded-md px-3 py-2 text-gray-900">
+            <option value="en" lang="en">English</option>
+            <option value="ru" lang="ru">Русский</option>
+          </select>
+        </section>
             <div className="bg-white border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-1">Display Name</h3>
-              <p className="text-sm text-gray-600 mb-4">Enter your full name or a display name you're comfortable using.</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-1">{t("Display Name")}</h3>
+              <p className="text-sm text-gray-600 mb-4">{t("Enter your full name or a display name you're comfortable using.")}</p>
               <div className="max-w-sm">
                  <input
                     type="text"
@@ -65,30 +85,24 @@ export default function SettingsPage() {
                     className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-black"
                     maxLength={32}
                   />
-                  <p className="text-xs text-gray-500 mt-2">You can use up to 32 characters.</p>
+                  <p className="text-xs text-gray-500 mt-2">{t("You can use up to 32 characters.")}</p>
               </div>
               <div className="mt-4 pt-4 border-t border-gray-200 flex justify-end">
                 <button
                     onClick={handleUpdateDisplayName}
                     disabled={isSaving || !displayNameInput || displayNameInput === savedName}
                     className="px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 disabled:opacity-50"
-                  >
-                    Update
-                  </button>
+                  >{t("Update")} </button>
               </div>
             </div>
 
               <div className="bg-white border border-gray-200 rounded-lg p-6">
                 <h3 className="text-lg font-semibold text-gray-900 mb-1">OpenAI API</h3>
-                <p className="text-sm text-gray-600 mb-4">
-                  Glass uses this key when you select OpenAI for summaries, Ask, or transcription. Local Whisper and Ollama run on your Mac without an API key.
-                </p>
+                <p className="text-sm text-gray-600 mb-4">{t("Glass uses this key when you select OpenAI for summaries, Ask, or transcription. Local Whisper and Ollama run on your Mac without an API key.")} </p>
                 
-                <a href="/settings/usage" className="mb-4 inline-block text-sm font-medium underline">View API usage and balances</a>
+                <a href="/settings/usage" className="mb-4 inline-block text-sm font-medium underline">{t("View API usage and balances")}</a>
                 <div className="max-w-sm">
-                  <label htmlFor="api-key" className="block text-sm font-medium text-gray-700 mb-1">
-                    API Key
-                  </label>
+                  <label htmlFor="api-key" className="block text-sm font-medium text-gray-700 mb-1">{t("API Key")} </label>
                   <div className="flex gap-2">
                     <input
                       type="password"
@@ -96,13 +110,13 @@ export default function SettingsPage() {
                       value={apiKeyInput}
                       onChange={(e) => setApiKeyInput(e.target.value)}
                       className="flex-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm text-black"
-                      placeholder="Enter new API key or existing API key"
+                      placeholder={t("Enter new API key or existing API key")}
                     />
                   </div>
                   {hasApiKey === null ? null : hasApiKey ? (
-                    <p className="text-xs text-green-600 mt-2">Your OpenAI key is saved.</p>
+                    <p className="text-xs text-green-600 mt-2">{t("Your OpenAI key is saved.")}</p>
                   ) : (
-                    <p className="text-xs text-gray-500 mt-2">No OpenAI key saved.</p>
+                    <p className="text-xs text-gray-500 mt-2">{t("No OpenAI key saved.")}</p>
                   )}
                 </div>
 
@@ -112,7 +126,7 @@ export default function SettingsPage() {
                       disabled={isSaving || !apiKeyInput}
                       className="px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-gray-800 hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 disabled:opacity-50"
                     >
-                      {isSaving ? 'Saving...' : 'Save'}
+                      {isSaving ? t('Saving...') : t('Save')}
                     </button>
                 </div>
               </div>

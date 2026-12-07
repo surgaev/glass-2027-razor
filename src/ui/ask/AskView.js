@@ -1,8 +1,11 @@
-import { html, css, LitElement } from '../../ui/assets/lit-core-2.7.4.min.js';
+import { html, css } from '../../ui/assets/lit-core-2.7.4.min.js';
+import { t, LocalizedElement } from '../i18n/language.js';
 import { parser, parser_write, parser_end, default_renderer } from '../../ui/assets/smd.js';
 
-export class AskView extends LitElement {
+export class AskView extends LocalizedElement {
     static properties = {
+        includeScreenshot: { state: true },
+        requestError: { state: true },
         currentResponse: { type: String },
         currentQuestion: { type: String },
         isLoading: { type: Boolean },
@@ -497,6 +500,10 @@ export class AskView extends LitElement {
             transform-origin: bottom;
         }
 
+        .text-input-container { flex-wrap: wrap; }
+        .screenshot-choice { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: 13px; }
+        .request-error { flex-basis: 100%; font-size: 13px; }
+
         .text-input-container.hidden {
             opacity: 0;
             transform: scaleY(0);
@@ -511,6 +518,7 @@ export class AskView extends LitElement {
         }
 
         #textInput {
+            min-width: 90px;
             flex: 1;
             padding: 10px 14px;
             background: rgba(0, 0, 0, 0.2);
@@ -734,6 +742,9 @@ export class AskView extends LitElement {
 
         this._handleFontSizeUpdate = this._handleFontSizeUpdate.bind(this);
 
+        this.includeScreenshot = false;
+        this.requestError = '';
+        this.handleSubmitDraft = (_event, includeScreenshot) => this.handleSendText(null, '', includeScreenshot === true);
         this.handleSendText = this.handleSendText.bind(this);
         this.handleTextKeydown = this.handleTextKeydown.bind(this);
         this.handleCopy = this.handleCopy.bind(this);
@@ -781,7 +792,8 @@ export class AskView extends LitElement {
         };
 
         if (window.api) {
-            window.api.askView.onShowTextInput(() => {
+            window.api.askView.onSubmitDraft(this.handleSubmitDraft);
+            this.handleShowTextInput = () => {
                 console.log('Show text input signal received');
                 if (!this.showTextInput) {
                     this.showTextInput = true;
@@ -789,11 +801,15 @@ export class AskView extends LitElement {
                   } else {
                     this.focusTextInput();
                   }
-            });
-
-            window.api.askView.onScrollResponseUp(() => this.handleScroll('up'));
-            window.api.askView.onScrollResponseDown(() => this.handleScroll('down'));
-            window.api.askView.onAskStateUpdate((event, newState) => {
+            };
+            this.onScrollUp = () => this.handleScroll('up');
+            this.onScrollDown = () => this.handleScroll('down');
+            window.api.askView.onShowTextInput(this.handleShowTextInput);
+            window.api.askView.onScrollResponseUp(this.onScrollUp);
+            window.api.askView.onScrollResponseDown(this.onScrollDown);
+            this.handleAskStateUpdate = (event, newState) => {
+                if (typeof newState.screenshotForDraft === 'boolean') this.includeScreenshot = newState.screenshotForDraft;
+                this.requestError = newState.requestError || '';
                 this.currentResponse = newState.currentResponse;
                 this.currentQuestion = newState.currentQuestion;
                 this.isLoading       = newState.isLoading;
@@ -811,7 +827,8 @@ export class AskView extends LitElement {
                     this.focusTextInput();
                   }
                 }
-              });
+            };
+            window.api.askView.onAskStateUpdate(this.handleAskStateUpdate);
             console.log('AskView: IPC 이벤트 리스너 등록 완료');
         }
     }
@@ -851,10 +868,11 @@ export class AskView extends LitElement {
         Object.values(this.lineCopyTimeouts).forEach(timeout => clearTimeout(timeout));
 
         if (window.api) {
+            window.api.askView.removeOnSubmitDraft(this.handleSubmitDraft);
             window.api.askView.removeOnAskStateUpdate(this.handleAskStateUpdate);
             window.api.askView.removeOnShowTextInput(this.handleShowTextInput);
-            window.api.askView.removeOnScrollResponseUp(this.handleScroll);
-            window.api.askView.removeOnScrollResponseDown(this.handleScroll);
+            window.api.askView.removeOnScrollResponseUp(this.onScrollUp);
+            window.api.askView.removeOnScrollResponseDown(this.onScrollDown);
             console.log('✅ AskView: IPC 이벤트 리스너 제거 필요');
         }
     }
@@ -1305,17 +1323,22 @@ export class AskView extends LitElement {
         }
     }
 
-    async handleSendText(e, overridingText = '') {
+    async handleSendText(e, overridingText = '', includeScreenshot = this.includeScreenshot) {
         const textInput = this.shadowRoot?.getElementById('textInput');
         const text = (overridingText || textInput?.value || '').trim();
-        // if (!text) return;
+        if (!textInput || this.isLoading || this.isStreaming) return;
 
+        this.includeScreenshot = false;
         textInput.value = '';
 
         if (window.api) {
-            window.api.askView.sendMessage(text).catch(error => {
-                console.error('Error sending text:', error);
-            });
+            try {
+                const result = await window.api.askView.sendMessage(text, includeScreenshot === true);
+                if (result?.success === false && !textInput.value) textInput.value = text;
+            } catch (error) {
+                this.requestError = error.message;
+                if (!textInput.value) textInput.value = text;
+            }
         }
     }
 
@@ -1325,10 +1348,9 @@ export class AskView extends LitElement {
             return;
         }
 
-        const isPlainEnter = e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey;
-        const isModifierEnter = e.key === 'Enter' && (e.metaKey || e.ctrlKey);
+        const isPlainEnter = e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey;
 
-        if (isPlainEnter || isModifierEnter) {
+        if (isPlainEnter) {
             e.preventDefault();
             this.handleSendText();
         }
@@ -1342,7 +1364,7 @@ export class AskView extends LitElement {
             this.renderContent();
         }
     
-        if (changedProperties.has('showTextInput') || changedProperties.has('isLoading') || changedProperties.has('currentResponse')) {
+        if (changedProperties.has('showTextInput') || changedProperties.has('isLoading') || changedProperties.has('currentResponse') || changedProperties.has('requestError')) {
             this.adjustWindowHeightThrottled();
         }
     
@@ -1379,7 +1401,7 @@ export class AskView extends LitElement {
                                 <path d="M8 12l2 2 4-4" />
                             </svg>
                         </div>
-                        <span class="response-label">${headerText}</span>
+                        <span class="response-label">${t(headerText)}</span>
                     </div>
                     <div class="header-right">
                         <span class="question-text">${this.getTruncatedQuestion(this.currentQuestion)}</span>
@@ -1421,19 +1443,25 @@ export class AskView extends LitElement {
                     <input
                         type="text"
                         id="textInput"
-                        placeholder="Ask about your screen or audio"
+                        placeholder=${t("Ask a question")}
                         @keydown=${this.handleTextKeydown}
                         @focus=${this.handleInputFocus}
                     />
+                    <label class="screenshot-choice">
+                        <input type="checkbox" .checked=${this.includeScreenshot}
+                            @change=${event => { this.includeScreenshot = event.target.checked; }}>
+                        ${t("Attach screenshot")}
+                    </label>
                     <button
                         class="submit-btn"
                         @click=${this.handleSendText}
                     >
-                        <span class="btn-label">Submit</span>
+                        <span class="btn-label">${t("Submit")}</span>
                         <span class="btn-icon">
                             ↵
                         </span>
                     </button>
+                    ${this.requestError ? html`<div class="request-error" role="alert">${this.requestError}</div>` : ''}
                 </div>
             </div>
         `;
