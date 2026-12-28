@@ -12,31 +12,34 @@
 
 **Glass writes a running summary of your video call.** Press **⌘⇧Enter** to start listening. Glass transcribes your microphone and the other side of the call separately. Every five completed turns, Insights updates the key points and suggests follow-up questions. Press the shortcut again to stop and save the last turns.
 
-Use **Ask** to ask a question about the conversation or what is on screen. In the current source, Settings lets you choose separate models for summaries and Ask. Whisper Large v3 Turbo transcribes locally. For local summaries and answers as well, choose an installed Ollama model for both tasks. An OpenAI selection sends the relevant context to the API.
+Use **Ask** to ask a question about the conversation or what is on screen. Settings lets you choose separate models for summaries and Ask. TinyASR Fast transcribes locally by default. For local summaries and answers as well, choose an installed Ollama model for both tasks. An OpenAI selection sends the relevant context to the API.
+
+### Local speech in the 1.0.8
+
+**TinyASR Fast** is the default for new setups. Glass keeps your saved choice on upgrade. Both hybrids use Whisper Large v3 Turbo Q5 locally. Change the speech model before starting a meeting in **Settings → Change STT Model**.
+
+- **TinyASR Fast** displays live Russian captions and saves each completed turn. The English/Russian/Ukrainian language pack, Silero VAD and WebAssembly engines ship in the app. No Whisper install, API key or Ollama download is required for transcripts. On first launch choose **Set up local AI → Use TinyASR**.
+- **Smart Hybrid · Beta** starts with Fast. It asks Turbo to review selected turns based on revisions of the text, numbers, Latin letters or unusually little text for the detected audio. These rules can miss mistakes or recheck correct phrases. TinyASR reports end-of-speech probability but does not expose a word confidence score in the bundled API.
+- **Hybrid · TinyASR + Turbo** displays draft captions while you speak and uses local Whisper Turbo to refine each turn. Enable Whisper in Settings to see both hybrids. The DMG includes the engine. Glass checks your cache and downloads missing Turbo and Silero files on demand (up to 575 MB). When a running Turbo pass fails or returns no text, the TinyASR result remains available.
+- **Stop** finishes both audio channels. Draft captions never enter the database or summaries. The current speech setting targets Russian with English terms. The interface language is separate. Summaries and Ask still depend on the models you choose for them.
+
+See [TinyASR credits and upstream source](tinyasr/NOTICE.txt). With a local Turbo and VAD cache, ffmpeg and the Milena and Samantha system voices, run `node_modules/.bin/electron scripts/check-tinyasr-macos.cjs "dist/mac-universal/Glass 2027 Razor.app"` for an isolated two-channel smoke test.
 
 ## Install Glass 2027 Razor
 
 ### Option A — download the pre-built app (fastest)
 
-Choose a universal macOS DMG for Apple Silicon or Intel from [Releases](https://github.com/surgaev/glass-2027-razor/releases/latest).
+[Download Glass 1.0.8 for Mac](https://github.com/surgaev/glass-2027-razor/releases/download/v1.0.8/Glass-2027-Razor-1.0.8-universal.dmg) · 295 MB · Universal for Apple Silicon and Intel · [Release notes and checksums](https://github.com/surgaev/glass-2027-razor/releases/tag/v1.0.8)
 
-| Download | Choose it when |
-| --- | --- |
-| **With-Whisper** | You want offline speech recognition on a fresh Mac. Includes the engine, Whisper Large v3 Turbo Q5 and Silero VAD. |
-| **Lite** | You already have Whisper, prefer cloud transcription, or want a smaller download. Glass can reuse your local engine and its cached models. |
+Open the DMG and drag Glass to Applications. Choose **Set up local AI → Use TinyASR** to start with offline transcripts. For summaries and Ask, optionally add Gemma 4 E4B via Ollama or choose a cloud model. Upgrades keep your previous model choices.
 
-Both editions offer **Set up local AI** as the primary first-run action. Gemma 4 E4B is an optional download through Ollama for local summaries and Ask without API fees. Existing model selections are preserved on upgrade.
-
-> **This build is unsigned** (no Apple Developer certificate — see [Choosing an OpenAI model, topping up...](#choosing-an-openai-model-topping-up-and-tracking-spend) above for why that's a real recurring cost, not a one-time thing worth passing on for a personal fork). macOS Gatekeeper will refuse to open it with "Glass 2027 Razor is damaged and can't be opened" or similar. To run it anyway:
-> 1. Move `Glass 2027 Razor.app` to `/Applications`.
-> 2. Either **right-click → Open** (not double-click) and confirm in the dialog that appears, **or** if that doesn't work, run once in Terminal: `xattr -cr "/Applications/Glass 2027 Razor.app"` — this strips the quarantine flag macOS puts on downloaded apps, which is what triggers the "damaged" message on unsigned builds.
-> This is standard for any unsigned/unnotarized macOS app, not something specific to this build — verify what you're running before doing this for anything you didn't build yourself.
+> Glass is signed locally without an Apple Developer ID and has not been notarized. macOS may block the first launch or ask for microphone and screen recording permissions again. Check the DMG against `SHA256SUMS.txt` in the release before opening it.
 
 ### Option B — build this fork from source
 
 Building from source gets you this fork's exact code (including all the fixes in [This Fork's Changes](#this-forks-changes) below) rather than whatever binary happens to be attached to the latest release — useful if you want to modify something, or just don't want to trust a downloaded binary.
 
-To package both macOS editions from a clean checkout, build the web dashboard and renderers, then use Electron Builder to generate an unsigned universal app. Install both architectures of native dependencies before packaging. The offline payload needs CMake, Xcode command line tools and the pinned whisper.cpp sources.
+To package the universal macOS app from a clean checkout, build the web dashboard and renderers, then use Electron Builder to generate an unsigned universal app. Install both architectures of native dependencies before packaging. Building the optional speech engine needs CMake, Xcode command line tools and the pinned whisper.cpp sources.
 
 ```bash
 npm run build:all
@@ -46,7 +49,7 @@ scripts/build-whisper-macos.sh /tmp/glass-whisper-v1.9.6 dist/whisper-payload
 scripts/make-macos-dmgs.sh "dist/mac-universal/Glass 2027 Razor.app" dist/whisper-payload dist/releases
 ```
 
-The payload builder verifies the SHA-256 of Turbo and Silero and reuses matching files in your Glass cache. The image builder creates and verifies two ad hoc signed DMGs.
+The image builder checks the TinyASR assets and both architectures, signs the app ad hoc and verifies the DMG. The installer contains the Whisper engine without its model weights.
 
 #### Prerequisites
 
@@ -100,7 +103,7 @@ UQC_0QGpF97iaG2i_bQLLW2WiaGGj0xKY5ooiTeAPI3KNUix
 **Currently Supporting:**
 - OpenAI API: Get an OpenAI API Key [here](https://platform.openai.com/api-keys) — includes the July 2026 `gpt-live-transcribe` model for low-latency, noise-robust live transcription
 - Gemini API: Get a Gemini API Key [here](https://aistudio.google.com/apikey)
-- Local LLM via Ollama, local STT via Whisper + Silero VAD (fully offline, no API key needed)
+- Local LLM via Ollama, local STT via TinyASR Fast or Whisper + Silero VAD (fully offline, no API key needed)
 
 ## Keyboard Shortcuts
 
@@ -123,7 +126,7 @@ This is a personal fork with fixes and improvements made while debugging local-f
 - **Separate OpenAI models for Summary and Ask.** Glass defaults to `gpt-6-luna` for meeting summaries and `gpt-6.1-terra` for Ask. You can change either in Settings. Both request paths use `max_completion_tokens` and leave `temperature` at the model default.
 - **Fixed a streaming-response parsing bug** in `src/features/ask/askService.js` — `TextDecoder.decode()` was called without `{ stream: true }` and SSE lines weren't buffered across network chunks, silently corrupting or dropping multi-byte (Cyrillic etc.) characters mid-stream.
 - **Shortened the Insights analysis prompt for a much smaller token footprint**, added a persistent question list (previously each 5-turn analysis cycle replaced the whole list; now new questions accumulate instead of disappearing), and removed the redundant "Current Summary" block from the Insights panel.
-- **Two cloud transcription modes.** Choose `gpt-transcribe` for text after each utterance or `gpt-live-transcribe` for live captions. Whisper Large v3 Turbo remains the default for local transcription.
+- **Two cloud transcription modes.** Choose `gpt-transcribe` for text after each utterance or `gpt-live-transcribe` for live captions. In 1.0.8, new setups use TinyASR Fast locally.
 - **Added a configurable Ask response font size** (Settings → Response Font Size slider), synced across windows via IPC + `electron-store` rather than `localStorage` (which isn't reliably shared across separate `BrowserWindow`s here).
 - **Disabled auto-opening DevTools** on every window in dev mode (`GLASS_DEVTOOLS=1` env var now gates it, off by default).
 
@@ -131,9 +134,9 @@ For the optional Portkey gateway, set `PORTKEY_API_KEY` in the environment that 
 
 ### Setting up local Whisper + VAD from scratch
 
-With the **With-Whisper** DMG, the engine and default speech files run directly from Glass. In **Lite**, install the engine with `brew install whisper.cpp` if needed. Enable Whisper in Settings. Glass reuses matching Turbo and Silero files in `~/.glass/whisper/models` and downloads missing files when requested.
+Before a meeting, open **⋮ → Enable Whisper STT** if needed, then **Change STT Model**. Choose **Hybrid**, **Smart Hybrid · Beta** or **Whisper Large v3 Turbo**. Wait for the first download to finish. Both hybrids share Turbo and Silero files with Whisper in `~/.glass/whisper/models`. Return to **TinyASR Fast** any time between meetings.
 
-**What's automatic vs. what you configure yourself:** every code-level fix and tuning value described above (VAD thresholds, pause-based chunking, sample-rate fix, hallucination blocklist, `gpt-live-transcribe` model, shorter Insights prompt, accumulating question list, font-size setting) is baked into the source and applies the moment you build this fork — nothing to set up for those. What is **not** part of the repo, and still needs to be done per-installation, is provider selection and API keys: which LLM/STT provider is active (OpenAI / Ollama / Whisper) and any API keys live in Glass's local app-data SQLite database (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` on macOS), not in git. Pick your provider and enter your key(s) in Settings after building.
+The local speech modes work without an API key. Model selections and provider keys stay in the local Glass database (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` on macOS). Only configure a provider key if you choose a service that needs one.
 
 ### Choosing an OpenAI model, topping up, and tracking spend
 
@@ -183,7 +186,13 @@ Bug reports and feature requests: [Issues](https://github.com/surgaev/glass-2027
 
 **Glass составляет резюме видеосозвона прямо во время разговора.** Нажми **⌘⇧Enter** в начале встречи. Glass отдельно распознаёт твой микрофон и голоса из системного звука. После каждых пяти завершённых реплик в Insights обновляются основные тезисы и появляются вопросы для продолжения обсуждения. Повторное нажатие останавливает запись и сохраняет последние реплики.
 
-В **Ask** можно задать вопрос по разговору или содержимому экрана. В актуальном исходном коде для резюме и Ask доступны отдельные настройки моделей. Whisper Large v3 Turbo распознаёт речь на Mac. Чтобы текст и вопросы тоже обрабатывались локально, выбери Ollama для обеих задач. При выборе OpenAI соответствующий контекст передаётся в API.
+В **Ask** можно задать вопрос по разговору или содержимому экрана. Модели для резюме и Ask выбираются отдельно. По умолчанию речь на Mac распознаёт TinyASR Fast. Чтобы текст и вопросы тоже обрабатывались локально, выбери Ollama для обеих задач. При выборе OpenAI соответствующий контекст передаётся в API.
+
+### Локальное распознавание в версии 1.0.8
+
+По умолчанию выбрана **TinyASR Fast**. При обновлении Glass сохраняет предыдущий выбор. Чтобы переключиться, открой настройки и список моделей распознавания речи перед встречей.
+
+Включи Whisper, чтобы увидеть оба гибридных режима. **Гибрид** перепроверяет каждую реплику через Whisper Turbo, **Умный гибрид** выбирает отдельные реплики по изменениям черновика, числам, латинице и возможным пропускам. Эти признаки не гарантируют, что в тексте есть ошибка. В обоих случаях обработка речи локальная. Для резюме и Ask используются отдельно выбранные модели.
 
 ## Установка Glass 2027 Razor
 
@@ -191,12 +200,11 @@ Bug reports and feature requests: [Issues](https://github.com/surgaev/glass-2027
 
 ### Вариант A — скачать готовую сборку (быстрее всего)
 
-В [Releases](https://github.com/surgaev/glass-2027-razor/releases/latest) есть два универсальных DMG для Apple Silicon и Intel. **With-Whisper** содержит движок, Whisper Large v3 Turbo Q5 и Silero VAD для офлайн-распознавания. **Lite** подойдёт, если Whisper уже установлен, нужен меньший файл или используется облачное распознавание. В обеих версиях кнопка **Set up local AI** открывает мастер. Установка Gemma 4 E4B через Ollama для резюме и Ask остаётся добровольной.
+[Скачать Glass 1.0.8 для Mac](https://github.com/surgaev/glass-2027-razor/releases/download/v1.0.8/Glass-2027-Razor-1.0.8-universal.dmg) · 295 МБ · Apple Silicon и Intel · [Описание выпуска и контрольная сумма](https://github.com/surgaev/glass-2027-razor/releases/tag/v1.0.8)
 
-> **Эта сборка без цифровой подписи** (нет сертификата Apple Developer — см. раздел про OpenAI выше насчёт того, почему платные подписки не одноразовая история для личного форка). macOS Gatekeeper откажется её открывать с сообщением вроде "Glass 2027 Razor повреждено и не может быть открыто". Чтобы всё же запустить:
-> 1. Перетащи `Glass 2027 Razor.app` в `/Applications`.
-> 2. Либо **правый клик → Открыть** (не двойной клик) и подтверди в появившемся диалоге, **либо**, если не сработало — выполни один раз в Терминале: `xattr -cr "/Applications/Glass 2027 Razor.app"` — это снимает флаг карантина, который macOS ставит на скачанные приложения, именно он вызывает сообщение "повреждено" на неподписанных сборках.
-> Это стандартная процедура для любого неподписанного/ненотаризованного macOS-приложения, не специфика конкретно этой сборки — проверяй, что именно запускаешь, прежде чем так делать для чужого софта, который сам не собирал.
+Открой DMG и перетащи Glass в «Программы». При первом запуске нажми **Set up local AI → Use TinyASR**. Для расшифровки не нужны интернет, ключ API и Ollama. Для конспектов и ответов на вопросы можно дополнительно установить Gemma 4 E4B через Ollama или выбрать облачную модель.
+
+> У Glass локальная подпись без Apple Developer ID. Сборка не прошла нотариальную проверку Apple. macOS может заблокировать первый запуск или повторно запросить разрешения на микрофон и запись экрана. Перед открытием сверь контрольную сумму DMG с файлом `SHA256SUMS.txt` в релизе.
 
 ### Вариант B — собрать этот форк из исходников
 
@@ -254,7 +262,7 @@ UQC_0QGpF97iaG2i_bQLLW2WiaGGj0xKY5ooiTeAPI3KNUix
 **Сейчас поддерживается:**
 - OpenAI API: получить ключ можно [здесь](https://platform.openai.com/api-keys) — включая модель `gpt-live-transcribe` (июль 2026) для быстрой, устойчивой к шуму живой транскрипции
 - Gemini API: получить ключ можно [здесь](https://aistudio.google.com/apikey)
-- Локальный LLM через Ollama, локальный STT через Whisper + Silero VAD (полностью офлайн, без API-ключа)
+- Локальный LLM через Ollama, локальное распознавание через TinyASR Fast или Whisper + Silero VAD (полностью офлайн, без API-ключа)
 
 ## Горячие клавиши
 
@@ -277,15 +285,15 @@ UQC_0QGpF97iaG2i_bQLLW2WiaGGj0xKY5ooiTeAPI3KNUix
 - **Отдельные модели OpenAI для резюме и Ask.** По умолчанию Glass использует `gpt-6-luna` для резюме встреч и `gpt-6.1-terra` для Ask. Каждую модель можно сменить в Settings. В обоих случаях Glass передаёт `max_completion_tokens` и использует температуру модели по умолчанию.
 - **Исправлен баг парсинга потокового ответа** в `src/features/ask/askService.js` — `TextDecoder.decode()` вызывался без `{ stream: true }`, а строки SSE не буферизовались между сетевыми чанками, из-за чего многобайтовые символы (кириллица и т.д.) молча портились или терялись посреди потока.
 - **Сокращён промпт анализа Insights** для существенно меньшего расхода токенов, добавлен накапливающийся список вопросов (раньше каждый 5-реплико́вый цикл анализа полностью заменял список; теперь новые вопросы добавляются, а не стирают старые), и убран избыточный блок "Current Summary" из панели Insights.
-- **Два режима облачного распознавания.** В Settings можно выбрать `gpt-transcribe` для текста после каждой реплики или `gpt-live-transcribe` для живых субтитров. Для локального распознавания по умолчанию используется Whisper Large v3 Turbo.
+- **Два режима облачного распознавания.** В Settings можно выбрать `gpt-transcribe` для текста после каждой реплики или `gpt-live-transcribe` для живых субтитров. В версии 1.0.8 при первой настройке выбирается TinyASR Fast.
 - **Добавлена настраиваемая величина шрифта ответов Ask** (Settings → слайдер Response Font Size), синхронизируется между окнами через IPC + `electron-store`, а не через `localStorage` (который здесь ненадёжно шарится между отдельными `BrowserWindow`).
 - **Отключено автоматическое открытие DevTools** на каждом окне в dev-режиме (теперь управляется переменной окружения `GLASS_DEVTOOLS=1`, по умолчанию выключено).
 
 ### Настройка локального Whisper + VAD с нуля
 
-В **With-Whisper** движок и модели для речи уже входят в приложение. В **Lite** при необходимости установи движок командой `brew install whisper.cpp` и включи Whisper в Settings. Glass использует имеющиеся файлы Turbo и Silero в `~/.glass/whisper/models` и при настройке скачивает недостающие.
+Движок Whisper уже есть в приложении. Перед встречей открой меню **⋮ → Включить Whisper**, если он выключен. Нажми **Сменить модель распознавания** и выбери **Гибрид**, **Умный гибрид · Бета** или **Whisper Large v3 Turbo**. Glass проверит файлы Turbo и Silero в `~/.glass/whisper/models` и скачает недостающие (до 575 МБ). После загрузки все три режима работают без интернета. Вернуться к **TinyASR Fast** можно в том же меню.
 
-**Что подтягивается автоматически, а что нужно настроить самому:** все правки и калибровка на уровне кода, описанные выше (пороги VAD, нарезка по паузам, фикс частоты дискретизации, чёрный список галлюцинаций, модель `gpt-live-transcribe`, укороченный промпт Insights, накапливающийся список вопросов, настройка размера шрифта) — уже зашиты в исходный код и применяются сразу, как только соберёшь этот форк — тут ничего дополнительно настраивать не нужно. А вот что **не входит** в репозиторий и всё равно нужно сделать самому на каждой установке — это выбор провайдера и API-ключи: какой LLM/STT провайдер активен (OpenAI / Ollama / Whisper) и сами ключи хранятся в локальной SQLite-базе данных приложения Glass (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` на macOS), а не в git. Выбери провайдера и введи ключ(и) в Settings после сборки.
+Для локального распознавания ключ API не нужен. Выбор моделей и ключи провайдеров хранятся в локальной базе Glass (`~/Library/Application Support/Glass 2027 Razor/pickleglass.db` на macOS). Ключ нужно указать только при выборе сервиса, который его требует.
 
 ### Какую модель OpenAI выбрать, где пополнить баланс и смотреть траты
 
