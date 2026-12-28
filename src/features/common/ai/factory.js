@@ -30,8 +30,7 @@ const PROVIDERS = {
       ],
       sttModels: [
           { id: 'gpt-transcribe', name: 'GPT Transcribe (after each turn)' },
-          { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe (live captions)' },
-          { id: 'gpt-4o-mini-transcribe-2025-12-15', name: 'GPT-4o Mini Transcribe' }
+          { id: 'gpt-live-transcribe', name: 'GPT Live Transcribe (as you speak)' },
       ],
   },
 
@@ -41,9 +40,8 @@ const PROVIDERS = {
       llmModels: [
           { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
       ],
-      sttModels: [
-          { id: 'gemini-live-2.5-flash-preview', name: 'Gemini Live 2.5 Flash' }
-      ],
+      // Google shut down the Live 2.5 Flash preview on 2025-12-09.
+      sttModels: [],
   },
   'anthropic': {
       name: 'Anthropic',
@@ -60,7 +58,7 @@ const PROVIDERS = {
     handler: () => require("./providers/deepgram"),
     llmModels: [],
     sttModels: [
-        { id: 'nova-3', name: 'Nova-3 (General)' },
+        { id: 'nova-3', name: 'Deepgram Nova-3' },
         ],
     },
   'ollama': {

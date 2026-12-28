@@ -1,5 +1,6 @@
 const { randomUUID } = require('node:crypto');
 const sqlite = require('./sqliteClient');
+const { audioPerMinute } = require('../config/speechPrices');
 
 // Standard USD per million tokens, verified 2026-12-06 against developers.openai.com/api/docs/pricing.
 // Save each estimate at request time so later price changes cannot reprice old meetings.
@@ -8,11 +9,6 @@ const textRates = {
     'gpt-6-luna': [0.10, 0.01, 0.50],
     'gpt-5.6-terra': [2, 0.20, 12],
     'gpt-5.5': [5, 0.50, 30],
-};
-const audioPerMinute = {
-    'gpt-transcribe': 0.0045,
-    'gpt-live-transcribe': 0.017,
-    'gpt-4o-mini-transcribe-2025-12-15': 0.003,
 };
 
 function estimateText(model, usage) {

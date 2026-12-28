@@ -217,6 +217,8 @@ contextBridge.exposeInMainWorld('api', {
 
   // src/ui/settings/SettingsView.js
   settingsView: {
+    getSpeechKeywords: () => ipcRenderer.invoke('settings:speech-keywords'),
+    setSpeechKeywords: value => ipcRenderer.invoke('settings:set-speech-keywords', value),
     // Appearance
     getFontSize: () => ipcRenderer.invoke('settings:get-font-size'),
     setFontSize: (size) => ipcRenderer.invoke('settings:set-font-size', size),

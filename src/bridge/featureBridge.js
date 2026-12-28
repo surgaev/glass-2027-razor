@@ -18,6 +18,8 @@ module.exports = {
   // Renderer로부터의 요청을 수신하고 서비스로 전달
   initialize() {
     ipcMain.handle('settings:interface-language', () => settingsService.getInterfaceLanguage());
+    ipcMain.handle('settings:speech-keywords', () => modelStateService.getSpeechKeywords());
+    ipcMain.handle('settings:set-speech-keywords', (_, value) => modelStateService.setSpeechKeywords(value));
     ipcMain.handle('settings:set-interface-language', (_, language) => settingsService.setInterfaceLanguage(language));
     // Settings Service
     ipcMain.handle('settings:get-selected-preset', () => settingsService.getSelectedPresetId());

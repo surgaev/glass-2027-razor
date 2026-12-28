@@ -23,6 +23,7 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("What a cloud provider receives")}</h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>{t("Cloud transcription sends microphone and system audio to the speech provider. Live captions use incoming audio as you speak. Turn-based transcription returns text after each utterance.")}</li>
+            <li>{t("OpenAI transcription also receives Russian and English language hints and the terms in your OpenAI speech glossary. To disable the glossary, clear it in the Glass menu and save.")}</li>
             <li>{t("For a summary, the provider receives the transcript excerpts and any previous summary used as context.")}</li>
             <li>{t("For Ask, the provider receives your question, available conversation context, and a screenshot only if you select Attach screenshot or use the screenshot shortcut. For both summaries and Ask, Glass includes the instructions from your active preset.")}</li>
           </ul>

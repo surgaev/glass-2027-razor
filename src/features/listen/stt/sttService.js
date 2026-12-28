@@ -227,13 +227,13 @@ class SttService {
     }
 
     async initializeSttSessions(language = 'en') {
-        const effectiveLanguage = process.env.OPENAI_TRANSCRIBE_LANG || language || 'en';
-
         const modelInfo = await modelStateService.getCurrentModelInfo('stt');
         if (!modelInfo || !modelInfo.apiKey) {
             throw new Error('AI model or API key is not configured.');
         }
         this.modelInfo = modelInfo;
+        const openaiSpeech = modelInfo.provider === 'openai' || modelInfo.provider === 'openai-glass';
+        const effectiveLanguage = (openaiSpeech && process.env.OPENAI_TRANSCRIBE_LANG) || language || 'en';
         console.log(`[SttService] Initializing STT for ${modelInfo.provider} using model ${modelInfo.model}`);
 
         const handleMyMessage = message => {
@@ -522,6 +522,7 @@ class SttService {
             apiKey: this.modelInfo.apiKey,
             model: this.modelInfo.model,
             language: modelInfo.provider === 'tinyasr' ? 'ru' : effectiveLanguage,
+            ...(openaiSpeech ? { keywords: modelStateService.getSpeechKeywords() } : {}),
             usePortkey: this.modelInfo.provider === 'openai-glass',
             portkeyVirtualKey: this.modelInfo.provider === 'openai-glass' ? this.modelInfo.apiKey : undefined,
         };
@@ -860,4 +861,4 @@ class SttService {
     }
 }
 
-module.exports = SttService; 
+module.exports = SttService;

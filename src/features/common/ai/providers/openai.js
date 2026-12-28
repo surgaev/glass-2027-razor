@@ -3,7 +3,8 @@ const OpenAI = require('openai');
 const WebSocket = require('ws');
 const { Portkey } = require('portkey-ai');
 const { Readable } = require('stream');
-const { getProviderForModel } = require('../factory.js');
+const { PROVIDERS, getProviderForModel } = require('../factory.js');
+const { parseKeywords, speechLanguages } = require('../../config/openaiSpeech');
 
 
 function getPortkeyApiKey() {
@@ -42,13 +43,17 @@ class OpenAIProvider {
  * Creates an OpenAI STT session
  * @param {object} opts - Configuration options
  * @param {string} opts.apiKey - OpenAI API key
- * @param {string} [opts.language='en'] - Language code
+ * @param {string} [opts.language] - Additional input languages, comma-separated
+ * @param {string[]} [opts.keywords] - Literal speech hints, [] to disable
  * @param {object} [opts.callbacks] - Event callbacks
  * @param {boolean} [opts.usePortkey=false] - Whether to use Portkey
  * @param {string} [opts.portkeyVirtualKey] - Portkey virtual key
  * @returns {Promise<object>} STT session
  */
-async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', callbacks = {}, usePortkey = false, portkeyVirtualKey, ...config }) {
+async function createSTT({ apiKey, model = 'gpt-transcribe', language, callbacks = {}, usePortkey = false, portkeyVirtualKey, ...config }) {
+  if (!PROVIDERS.openai.sttModels.some(option => option.id === model)) {
+    throw new Error('Unsupported OpenAI transcription model');
+  }
   const keyType = usePortkey ? 'vKey' : 'apiKey';
   const key = usePortkey ? (portkeyVirtualKey || apiKey) : apiKey;
 
@@ -65,8 +70,8 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
         'x-portkey-virtual-key': key,
       };
 
-  const languages = (language || 'en').split(',').map(code => code.trim()).filter(Boolean);
-  const legacyLanguage = model.startsWith('gpt-4o-') || model === 'whisper-1';
+  const languages = speechLanguages(language);
+  const keywords = parseKeywords(config.keywords);
   const ws = new WebSocket(wsUrl, { headers });
 
   return new Promise((resolve, reject) => {
@@ -174,7 +179,8 @@ async function createSTT({ apiKey, model = 'gpt-transcribe', language = 'en', ca
             format: { type: 'audio/pcm', rate: 24000 },
             transcription: {
               model,
-              ...(legacyLanguage ? { language: languages[0] } : { languages }),
+              languages,
+              ...(keywords.length ? { keywords } : {}),
               ...(config.prompt ? { prompt: config.prompt } : {})
             },
             turn_detection: null,
@@ -368,4 +374,4 @@ module.exports = {
     createSTT,
     createLLM,
     createStreamingLLM
-}; 
+};

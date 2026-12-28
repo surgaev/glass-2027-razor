@@ -1,4 +1,5 @@
 const { tinyFast, requiresTurbo, tinyModels } = require('../config/tinyasrModels');
+const { parseKeywords } = require('../config/openaiSpeech');
 const { EventEmitter } = require('events');
 const Store = require('electron-store');
 const { PROVIDERS, getProviderClass } = require('../ai/factory');
@@ -21,6 +22,16 @@ class ModelStateService extends EventEmitter {
         super();
         this.authService = authService;
         this.store = new Store({ name: 'pickle-glass-model-state' });
+    }
+
+    getSpeechKeywords() {
+        return parseKeywords(this.store.get('openaiSpeechKeywords'));
+    }
+
+    setSpeechKeywords(input) {
+        const terms = parseKeywords(input);
+        this.store.set('openaiSpeechKeywords', terms);
+        return terms;
     }
 
     async initialize() {

@@ -1,5 +1,8 @@
 import { defaultWhisperModel } from '../../features/common/config/whisperModels';
 import { requiresTurbo } from '../../features/common/config/tinyasrModels';
+import { defaultKeywords, parseKeywords } from '../../features/common/config/openaiSpeech';
+import { twoChannelHour } from '../../features/common/config/speechPrices';
+import { speechComparison } from '../../features/common/config/speechBenchmark';
 import { html, css } from '../assets/lit-core-2.7.4.min.js';
 import { getInterfaceLanguage, t, LocalizedElement } from '../i18n/language.js';
 // import { getOllamaProgressTracker } from '../../features/common/services/localProgressTracker.js'; // 제거됨
@@ -461,6 +464,57 @@ export class SettingsView extends LocalizedElement {
         .model-item small { display: block; opacity: 0.84; font-size: 10px; line-height: 1.35; margin-top: 2px; white-space: normal; }
         .model-item:hover { background-color: rgba(255,255,255,0.1); }
         .model-item.selected { background-color: rgba(0, 122, 255, 0.4); font-weight: 500; }
+        .speech-list { max-height: 282px; }
+        .model-select-group:has(.speech-list) { scroll-margin-block: 10px; }
+        .speech-note {
+            padding: 3px 8px 4px;
+            font-size: 10px;
+            line-height: 1.35;
+            color: rgba(255,255,255,0.78);
+        }
+        .speech-benefit {
+            display: block;
+            margin-top: 3px;
+            font-size: 10.5px;
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+            color: #97edc6;
+        }
+        .speech-benefit .cpu { color: #e0e7f2; margin-left: 9px; }
+        .speech-price { color: #b7d8ff; }
+        .glossary { font-size: 11px; line-height: 1.4; scroll-margin-block: 10px; }
+        .glossary p { margin: 6px 1px; color: #e0e7f2; }
+        .glossary textarea {
+            display: block;
+            box-sizing: border-box;
+            width: 100%;
+            height: 110px;
+            margin: 6px 0;
+            resize: none;
+            background: rgba(0,0,0,.35);
+            color: white;
+            padding: 6px;
+            border: 1px solid rgba(255,255,255,.28);
+            border-radius: 5px;
+            font-size: 12px;
+            line-height: 1.4;
+            cursor: text;
+            user-select: text;
+        }
+        .glossary [role="alert"] { color: #ffc2b3; }
+        .glossary [role="status"] { color: #97edc6; }
+        .glossary .save-terms { background: #18684f; }
+        .speech-option {
+            display: grid;
+            grid-template-columns: 17px minmax(0, 1fr) auto;
+            padding-inline: 5px;
+        }
+        .speech-option::before { grid-area: 1 / 1 / 4 / 2; }
+        .speech-option .speech-benefit,
+        .speech-option small { grid-column: 2 / -1; }
+        .speech-option .model-status,
+        .speech-option .install-progress { grid-area: 1 / 3; margin-left: 4px; }
+        .speech-option .install-progress { width: 42px; }
         .model-status { 
             font-size: 9px; 
             color: rgba(255,255,255,0.6); 
@@ -526,6 +580,11 @@ export class SettingsView extends LocalizedElement {
 
     //////// after_modelStateService ////////
     static properties = {
+        glossaryOpen: { state: true },
+        glossaryDraft: { state: true },
+        glossaryBusy: { state: true },
+        glossaryError: { state: true },
+        glossarySaved: { state: true },
         savingLanguage: { type: Boolean, state: true },
         languageSaveError: { type: Boolean, state: true },
         shortcuts: { type: Object, state: true },
@@ -749,6 +808,74 @@ export class SettingsView extends LocalizedElement {
         this.requestUpdate();
     }
     
+    async toggleGlossary() {
+        this.glossaryOpen = !this.glossaryOpen;
+        if (!this.glossaryOpen) return;
+        this.glossarySaved = false;
+        this.glossaryError = '';
+        if (this.glossaryDraft === undefined) {
+            this.glossaryBusy = true;
+            try {
+                this.glossaryDraft = (await window.api.settingsView.getSpeechKeywords()).join(', ');
+            } catch {
+                this.glossaryError = 'Could not load the glossary. Close it and try again.';
+            } finally {
+                this.glossaryBusy = false;
+            }
+        }
+        await this.updateComplete;
+        this.shadowRoot.querySelector('.glossary')?.scrollIntoView({ block: 'nearest' });
+    }
+
+    editGlossary(text) {
+        this.glossaryDraft = text;
+        this.glossaryError = '';
+        this.glossarySaved = false;
+    }
+
+    async saveGlossary() {
+        this.glossaryError = '';
+        this.glossarySaved = false;
+        this.glossaryBusy = true;
+        try {
+            const terms = parseKeywords(this.glossaryDraft);
+            const saved = await window.api.settingsView.setSpeechKeywords(terms);
+            this.glossaryDraft = saved.join(', ');
+            this.glossarySaved = true;
+        } catch (error) {
+            this.glossaryError = error instanceof RangeError || error instanceof TypeError
+                ? 'Use up to 50 terms, 64 characters each. Remove < and >.'
+                : 'Could not save the glossary. Try again.';
+        } finally {
+            this.glossaryBusy = false;
+            await this.updateComplete;
+            this.shadowRoot.querySelector('.glossary')?.scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    renderGlossary() {
+        return html`
+            <div class="glossary">
+                <button class="settings-button full-width" type="button" aria-expanded=${String(!!this.glossaryOpen)}
+                    @click=${this.toggleGlossary}>${t('OpenAI speech glossary')} ${this.glossaryOpen ? '▴' : '▾'}</button>
+                ${this.glossaryOpen ? html`
+                    <p>${t('Russian + English. Only OpenAI transcription receives these terms. Separate with commas or new lines. Clear and save to turn hints off.')}</p>
+                    ${this.glossaryDraft !== undefined ? html`
+                        <textarea aria-label=${t('OpenAI speech glossary')} spellcheck="false" ?disabled=${this.glossaryBusy}
+                            .value=${this.glossaryDraft} @input=${e => this.editGlossary(e.target.value)}></textarea>
+                        <div class="key-buttons">
+                            <button class="settings-button reset-terms" ?disabled=${this.glossaryBusy}
+                                @click=${() => this.editGlossary(defaultKeywords.join(', '))}>${t('Defaults')}</button>
+                            <button class="settings-button save-terms" ?disabled=${this.glossaryBusy} @click=${this.saveGlossary}>${t('Save')}</button>
+                        </div>
+                    ` : ''}
+                    ${this.glossaryError ? html`<p role="alert">${t(this.glossaryError)}</p>` : ''}
+                    ${this.glossarySaved ? html`<p role="status">${t('Saved for the next transcription session.')}</p>` : ''}
+                ` : ''}
+            </div>
+        `;
+    }
+
     async toggleModelList(type) {
         const isOpen = type === 'stt' ? this.isSttListVisible : this.visibleLlmRole === type;
         if (!isOpen) {
@@ -762,6 +889,10 @@ export class SettingsView extends LocalizedElement {
         this.isSttListVisible = type === 'stt' && !isOpen;
         this.visibleLlmRole = type !== 'stt' && !isOpen ? type : '';
         this.requestUpdate();
+        if (this.isSttListVisible) {
+            await this.updateComplete;
+            this.shadowRoot.querySelector('.speech-list')?.parentElement.scrollIntoView({ block: 'nearest' });
+        }
     }
     
     async selectModel(type, modelId) {
@@ -1300,6 +1431,7 @@ export class SettingsView extends LocalizedElement {
             return model ? t(model.name) : id;
         }
 
+        const compareSpeech = this.isSttListVisible && this.availableSttModels.filter(model => speechComparison(model.id)).length > 1;
         const renderLlmSelection = (role, label, selected) => html`
                 <div class="model-select-group">
                     <label>${t(label)}: <strong>${getModelName('llm', selected) || t('Not Set')}</strong></label>
@@ -1348,7 +1480,8 @@ export class SettingsView extends LocalizedElement {
                         ${t("Change STT Model")}
                     </button>
                     ${this.isSttListVisible ? html`
-                        <div class="model-list">
+                        <div class="model-list speech-list">
+                            ${compareSpeech ? html`<div class="speech-note">${t('Word accuracy · 235 words')}<br>${t('CPU time vs TinyASR Fast')}<br>${t('40 synthetic phrases · M1 Pro')}</div>` : ''}
                             ${this.availableSttModels.map(model => {
                                 const isHybrid = requiresTurbo(model.id);
                                 const asset = isHybrid ? defaultWhisperModel : model.id;
@@ -1358,12 +1491,29 @@ export class SettingsView extends LocalizedElement {
                                     : null;
                                 const isInstalling = this.installingModels[asset] !== undefined;
                                 const installProgress = this.installingModels[asset] || 0;
-                                const hint = isHybrid && !whisperModel?.installed ? 'Download Turbo for both hybrids · up to 575 MB' : model.description;
+                                const hint = model.description;
+                                const benefit = compareSpeech && speechComparison(model.id);
+                                const hourly = twoChannelHour(model.id);
+                                const price = hourly && (getInterfaceLanguage() === 'ru' ? hourly.replace('.', ',') : hourly);
                                 return html`
-                                    <div class="model-item ${this.selectedStt === model.id ? 'selected' : ''}"
+                                    <div class="model-item ${benefit || price ? 'speech-option' : ''} ${this.selectedStt === model.id ? 'selected' : ''}"
+                                         data-model=${model.id}
                                          aria-current=${this.selectedStt === model.id ? 'true' : 'false'}
                                          @click=${() => this.selectModel('stt', model.id)}>
-                                        <span>${t(model.name)}${hint ? html`<small>${t(hint)}</small>` : ''}</span>
+                                        <span>${t(model.name)}${!benefit && hint ? html`<small>${t(hint)}</small>` : ''}</span>
+                                        ${benefit ? html`
+                                            <span class="speech-benefit">
+                                                <span title=${t('100% minus the word error rate, including substitutions, insertions and deletions.')}>
+                                                    ${t('Correct')} ${benefit.accuracy.toLocaleString(getInterfaceLanguage(), { minimumFractionDigits: 1 })}%
+                                                </span><span class="cpu">CPU ${benefit.cpu > 0 ? '+' : benefit.cpu < 0 ? '−' : ''}${Math.abs(benefit.cpu)}%</span>
+                                            </span>
+                                            ${hint ? html`<small>${t(hint)}</small>` : ''}
+                                            ${benefit.turboRatio ? html`<small class="versus-turbo">${t('≈ {ratio}× the CPU time of Turbo').replace('{ratio}', benefit.turboRatio)}</small>` : ''}
+                                        ` : ''}
+                                        ${price ? html`
+                                            <span class="speech-benefit speech-price">${t('≈ ${price}/h for both channels').replace('{price}', price)}</span>
+                                            ${model.id === 'nova-3' ? html`<small>${t('One language · promo rate')}</small>` : ''}
+                                        ` : ''}
                                         ${isWhisper ? html`
                                             ${isInstalling ? html`
                                                 <div class="install-progress">
@@ -1372,7 +1522,7 @@ export class SettingsView extends LocalizedElement {
                                             ` : whisperModel?.installed ? html`
                                                 <span class="model-status installed">${t("Installed")}</span>
                                             ` : html`
-                                                <span class="model-status not-installed">${t("Not Installed")}</span>
+                                                <span class="model-status not-installed">${t(isHybrid ? 'Download · 575 MB' : 'Not Installed')}</span>
                                             `}
                                         ` : ''}
                                     </div>
@@ -1466,6 +1616,7 @@ export class SettingsView extends LocalizedElement {
 
                 ${localServices}
                 ${modelSelectionHTML}
+                ${this.renderGlossary()}
                 ${apiKeyManagementHTML}
 
                 <fieldset class="language-section">

@@ -101,8 +101,8 @@ export class LocalModelSetup extends LocalizedElement {
                     whisper.update && whisper.bundled ? this.action('Glass releases', () => window.api.common.openExternal('https://github.com/surgaev/glass-2027-razor/releases')) :
                     whisper.update || !whisper.installed ? this.action('Setup guide', () => window.api.common.openExternal('https://formulae.brew.sh/formula/whisper.cpp')) : '')}
                 ${whisper.update && !whisper.bundled ? html`<p class="status">${t("For Homebrew installs, run")} <code>brew upgrade whisper.cpp</code> ${t("to update.")}</p>` : ''}
-                ${this.row('Whisper Large v3 Turbo + Silero VAD', assetsReady ? (whisper.bundledWeights ? 'Included in Glass · Verified' : 'Verified on this Mac') : assets.includes('repair') ? 'Local files need repair' : 'Optional for Turbo and both hybrids · up to 575 MB',
-                    !assetsReady && whisper.installed ? this.action('Get speech files', () => this.run('Preparing speech files', () => api().downloadWhisperModel(defaultWhisperModel))) : '')}
+                ${this.row('Whisper Large v3 Turbo + Silero VAD', assetsReady ? (whisper.bundledWeights ? 'Included in Glass · Verified' : 'Verified on this Mac') : assets.includes('repair') ? 'Local files need repair' : 'Optional speech files',
+                    !assetsReady && whisper.installed ? this.action('Download · 575 MB', () => this.run('Preparing speech files', () => api().downloadWhisperModel(defaultWhisperModel))) : '')}
                 <p>${t("Use TinyASR Fast for speech and Gemma for Summary and Ask. Both hybrid modes are optional in Settings.")}</p>
                 <div class="buttons">
                     <button ?disabled=${!!this.busy || !model.installed} @click=${() => this.run('Selecting models', async () => {

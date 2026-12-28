@@ -4,6 +4,41 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { WhisperSTTSession } = require('../src/features/common/ai/providers/whisper');
+const { defaultKeywords, parseKeywords, speechLanguages } = require('../src/features/common/config/openaiSpeech');
+const { twoChannelHour } = require('../src/features/common/config/speechPrices');
+const { speechComparison } = require('../src/features/common/config/speechBenchmark');
+
+test('Speech menu uses absolute word accuracy and CPU time relative to TinyASR Fast', () => {
+    assert.equal(speechComparison('whisper-tiny').accuracy, 58.7);
+    assert.equal(speechComparison('tinyasr-fast').cpu, 0);
+    assert.equal(speechComparison('tinyasr-hybrid').cpu, 35);
+    assert.equal(speechComparison('tinyasr-smart').cpu, 33);
+    assert.equal(speechComparison('whisper-large-v3-turbo-q5_0').cpu, -55);
+    assert.equal(speechComparison('tinyasr-fast').accuracy, 84.3);
+    assert.equal(speechComparison('tinyasr-smart').accuracy, 88.5);
+    assert.equal(speechComparison('tinyasr-hybrid').accuracy, 90.6);
+    assert.equal(speechComparison('tinyasr-hybrid').turboRatio, 3);
+    assert.equal(speechComparison('whisper-large-v3-turbo-q5_0').accuracy, 90.6);
+    assert.equal(speechComparison('gpt-transcribe'), null);
+});
+
+test('Speech glossary preserves phrases and casing, validates hints and allows opting out', () => {
+    assert.deepEqual(parseKeywords(' GitHub, GitHub, github, Google  Ads\r\nМетрика, '), ['GitHub', 'Google Ads', 'Метрика']);
+    assert.deepEqual(parseKeywords(''), []);
+    assert.throws(() => parseKeywords(['one\ntwo']));
+    assert.throws(() => parseKeywords('<tag>'));
+    assert.throws(() => parseKeywords('x'.repeat(65)));
+    assert.throws(() => parseKeywords(Array.from({ length: 51 }, (_, i) => String(i))));
+    assert.deepEqual(parseKeywords(), defaultKeywords);
+    assert.deepEqual(speechLanguages('en, RU,fr,fr'), ['ru','en','fr']);
+});
+
+test('List prices cover both channels for one hour, rounded only at the end', () => {
+    assert.equal(twoChannelHour('gpt-transcribe'), '0.54');
+    assert.equal(twoChannelHour('gpt-live-transcribe'), '2.04');
+    assert.equal(twoChannelHour('nova-3'), '0.58');
+    assert.equal(twoChannelHour('tinyasr-fast'), null);
+});
 
 test('Stop drains in-flight and buffered audio and preserves mixed-language speech', async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'glass-whisper-'));
@@ -63,6 +98,7 @@ test('Realtime waits for setup, commits on a pause and drains the final turn on 
     assert.equal(config.turn_detection, null);
     assert.equal(config.transcription.model, 'gpt-transcribe');
     assert.deepEqual(config.transcription.languages, ['ru', 'en']);
+    assert.deepEqual(config.transcription.keywords, defaultKeywords);
     socket.receive({ type: 'session.updated' });
     const session = await opening;
     const audio = Buffer.alloc(4800, 30).toString('base64');
@@ -79,20 +115,21 @@ test('Realtime waits for setup, commits on a pause and drains the final turn on 
     assert.deepEqual(finals, ['Первая', 'Последняя']);
     assert.equal(socket.readyState, 3);
 
+    assert.deepEqual(PROVIDERS.openai.sttModels.map(m => m.id), ['gpt-transcribe', 'gpt-live-transcribe']);
     for (const { id } of PROVIDERS.openai.sttModels) {
-        const sessionReady = createSTT('openai', { apiKey: 'test', model: id, language: 'ru,en' });
+      for (const keywords of [['C++', 'Power BI'], []]) {
+        const sessionReady = createSTT('openai', { apiKey: 'test', model: id, keywords });
         socket.onopen();
         const transcription = sent.at(-1).session.audio.input.transcription;
         assert.equal(transcription.model, id);
-        if (id.startsWith('gpt-4o-')) {
-            assert.equal(transcription.language, 'ru');
-            assert.equal(transcription.languages, undefined);
-        } else {
-            assert.deepEqual(transcription.languages, ['ru', 'en']);
-        }
+        assert.deepEqual(transcription.languages, ['ru', 'en']);
+        assert.equal('language' in transcription, false);
+        assert.deepEqual(transcription.keywords, keywords.length ? keywords : undefined);
         socket.receive({ type: 'session.updated' });
         await (await sessionReady).close();
+      }
     }
+    await assert.rejects(createSTT('openai', { apiKey: 'test', model: 'gpt-4o-mini-transcribe-2025-12-15' }), /Unsupported/);
 
     const rejected = createSTT('openai', { apiKey: 'test' });
     socket.onopen();
