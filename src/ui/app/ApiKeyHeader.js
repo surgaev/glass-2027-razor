@@ -1,4 +1,5 @@
-import { whisperModels, defaultWhisperModel } from '../../features/common/config/whisperModels';
+import { tinyFast } from '../../features/common/config/tinyasrModels';
+import { whisperModels } from '../../features/common/config/whisperModels';
 import { html, css } from '../assets/lit-core-2.7.4.min.js';
 import { t, LocalizedElement } from '../i18n/language.js';
 
@@ -342,7 +343,7 @@ export class ApiKeyHeader extends LocalizedElement {
         this.modelSuggestions = [];
         this.userModelHistory = [];
         this.selectedLlmModel = '';
-        this.selectedSttModel = defaultWhisperModel;
+        this.selectedSttModel = tinyFast;
         this.ollamaStatus = { installed: false, running: false };
         this.installingModel = null;
         this.installProgress = 0;
@@ -439,7 +440,7 @@ export class ApiKeyHeader extends LocalizedElement {
 
             for (const id in config) {
                 // 'openai-glass' 같은 가상 Provider는 UI에 표시하지 않음
-                if (id.includes('-glass')) continue;
+                if (id.includes('-glass') || id === 'tinyasr') continue;
                 const hasLlmModels = config[id].llmModels.length > 0 || id === 'ollama';
                 const hasSttModels = config[id].sttModels.length > 0 || id === 'whisper';
 
@@ -447,7 +448,7 @@ export class ApiKeyHeader extends LocalizedElement {
                     llmProviders.push({ id, name: config[id].name });
                 }
                 if (hasSttModels) {
-                    sttProviders.push({ id, name: config[id].name });
+                    sttProviders.push({ id, name: id === 'whisper' ? t('Local speech') : config[id].name });
                 }
             }
 
@@ -1462,7 +1463,7 @@ export class ApiKeyHeader extends LocalizedElement {
         const modelId = e.target.value;
         this.selectedSttModel = modelId;
 
-        if (modelId && this.sttProvider === 'whisper') {
+        if (modelId && modelId !== tinyFast && this.sttProvider === 'whisper') {
             // Check if model needs to be downloaded
             const isInstalling = this.whisperInstallingModels[modelId] !== undefined;
             if (!isInstalling) {
@@ -1550,6 +1551,8 @@ export class ApiKeyHeader extends LocalizedElement {
             if (this.sttProvider === 'ollama') {
                 // Ollama doesn't support STT yet, so skip or use same as LLM validation
                 sttResult = { success: true };
+            } else if (this.sttProvider === 'whisper' && this.selectedSttModel === tinyFast) {
+                sttResult = { success: await window.api.apiKeyHeader.setSelectedModel({ type: 'stt', modelId: tinyFast }) };
             } else if (this.sttProvider === 'whisper') {
                 // For Whisper, just validate it's enabled (model download already handled in handleSttModelChange)
                 sttResult = await window.api.apiKeyHeader.validateKey({
@@ -2006,7 +2009,7 @@ export class ApiKeyHeader extends LocalizedElement {
                         </div>
                     </div>
                     <div class="row">
-                        <div class="label">${t("4. Enter STT API Key")}</div>
+                        <div class="label">${this.sttProvider === 'whisper' ? t("4. Choose speech model") : t("4. Enter STT API Key")}</div>
                         ${this.sttProvider === 'ollama'
                             ? html`
                                   <div class="api-input" style="background: transparent; border: none; text-align: right; color: #a0a0a0;">
@@ -2026,7 +2029,8 @@ export class ApiKeyHeader extends LocalizedElement {
                                             ?disabled=${this.isLoading}
                                         >
                                             <option value="">${t("Select a model...")}</option>
-                                            ${whisperModels.map(model => html` <option value="${model.id}">${model.name}</option> `)}
+                                            <option value=${tinyFast} ?selected=${this.selectedSttModel === tinyFast}>TinyASR Fast</option>
+                                            ${whisperModels.map(model => html` <option value="${model.id}" ?selected=${this.selectedSttModel === model.id}>${model.name}</option> `)}
                                         </select>
                                         ${this.sttError ? html`<div class="inline-error-message">${t(this.sttError)}</div>` : ''}
                                     </div>

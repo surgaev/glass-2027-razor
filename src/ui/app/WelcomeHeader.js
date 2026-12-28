@@ -233,8 +233,8 @@ export class WelcomeHeader extends LocalizedElement {
                     <div class="option-card">
                         <div class="divider"></div>
                         <div class="option-content">
-                            <div class="option-title">${t("Local AI with Gemma 4")}</div>
-                            <div class="option-description">${t("Glass uses Ollama to run Gemma on your Mac. Get meeting summaries and Ask answers with no API fees. You can select Gemma later in Settings.")}</div>
+                            <div class="option-title">${t("Local speech and notes")}</div>
+                            <div class="option-description">${t("Start with built-in TinyASR or use Whisper Turbo. Add Gemma with Ollama for local summaries and Ask.")}</div>
                         </div>
                         <button class="action-button primary" @click=${() => this.toggleLocalSetup(true)}><span class="button-text">${t("Set up local AI")}</span></button>
                     </div>` : ''}

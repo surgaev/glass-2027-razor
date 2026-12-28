@@ -216,6 +216,16 @@ class SttService {
         this.theirCompletionTimer = setTimeout(() => this.flushTheirCompletion(), COMPLETION_DEBOUNCE_MS);
     }
 
+    handleLocalCaption(speaker, message) {
+        const { segmentId, isFinal } = message;
+        const text = message.text.trim();
+        const clean = isLikelyWhisperHallucination(text) ? '' : text;
+        if (isFinal && clean) this.persistTranscript(speaker, clean);
+        this.sendToRenderer('stt-update', {
+            speaker, segmentId, text: clean, isFinal, isPartial: !isFinal, timestamp: Date.now(),
+        });
+    }
+
     async initializeSttSessions(language = 'en') {
         const effectiveLanguage = process.env.OPENAI_TRANSCRIBE_LANG || language || 'en';
 
@@ -231,7 +241,7 @@ class SttService {
                 console.log('[SttService] Ignoring message - session already closed');
                 return;
             }
-            // console.log('[SttService] handleMyMessage', message);
+            if (this.modelInfo.provider === 'tinyasr') return this.handleLocalCaption('Me', message);
             
             if (this.modelInfo.provider === 'whisper') {
                 // Whisper STT emits 'transcription' events with different structure
@@ -359,6 +369,7 @@ class SttService {
         };
 
         const handleTheirMessage = message => {
+            if (message && this.modelInfo?.provider === 'tinyasr') return this.handleLocalCaption('Them', message);
             if (!message || typeof message !== 'object') return;
 
             if (!this.modelInfo) {
@@ -505,11 +516,12 @@ class SttService {
             },
         };
         
+        // Speech language is independent of the UI locale. Match the existing Russian Turbo pipeline.
         const sttOptions = {
             sessionId: this.sessionId,
             apiKey: this.modelInfo.apiKey,
             model: this.modelInfo.model,
-            language: effectiveLanguage,
+            language: modelInfo.provider === 'tinyasr' ? 'ru' : effectiveLanguage,
             usePortkey: this.modelInfo.provider === 'openai-glass',
             portkeyVirtualKey: this.modelInfo.provider === 'openai-glass' ? this.modelInfo.apiKey : undefined,
         };
@@ -530,6 +542,9 @@ class SttService {
         [this.mySttSession, this.theirSttSession] = sessions.map(result => result.value);
 
         console.log('✅ Both STT sessions initialized successfully.');
+
+        // Offline sessions have no remote deadline and should not reset mid-turn.
+        if (modelInfo.provider === 'tinyasr') return true;
 
         // ── Setup keep-alive heart-beats ────────────────────────────────────────
         if (this.keepAliveInterval) clearInterval(this.keepAliveInterval);

@@ -1,3 +1,5 @@
+import { defaultWhisperModel } from '../../features/common/config/whisperModels';
+import { requiresTurbo } from '../../features/common/config/tinyasrModels';
 import { html, css } from '../assets/lit-core-2.7.4.min.js';
 import { getInterfaceLanguage, t, LocalizedElement } from '../i18n/language.js';
 // import { getOllamaProgressTracker } from '../../features/common/services/localProgressTracker.js'; // 제거됨
@@ -456,6 +458,7 @@ export class SettingsView extends LocalizedElement {
         }
         .model-item.selected::before { content: '✓'; }
         .model-item > span:first-child { flex: 1; }
+        .model-item small { display: block; opacity: 0.84; font-size: 10px; line-height: 1.35; margin-top: 2px; white-space: normal; }
         .model-item:hover { background-color: rgba(255,255,255,0.1); }
         .model-item.selected { background-color: rgba(0, 122, 255, 0.4); font-weight: 500; }
         .model-status { 
@@ -773,12 +776,21 @@ export class SettingsView extends LocalizedElement {
             }
         }
         
+        if (type === 'stt' && requiresTurbo(modelId)) {
+            if (this.installingModels[defaultWhisperModel] !== undefined) return;
+            const turbo = this.providerConfig.whisper.sttModels.find(m => m.id === defaultWhisperModel);
+            if (!turbo?.installed) {
+                await this.downloadWhisperModel(defaultWhisperModel, modelId);
+                return;
+            }
+        }
+
         // Check if this is a Whisper model that needs to be downloaded
         if (provider === 'whisper' && type === 'stt') {
-            const isInstalling = this.installingModels[modelId] !== undefined;
+            if (this.installingModels[modelId] !== undefined) return;
             const whisperModelInfo = this.providerConfig.whisper.sttModels.find(m => m.id === modelId);
             
-            if (whisperModelInfo && !whisperModelInfo.installed && !isInstalling) {
+            if (whisperModelInfo && !whisperModelInfo.installed) {
                 await this.downloadWhisperModel(modelId);
                 return;
             }
@@ -851,7 +863,7 @@ export class SettingsView extends LocalizedElement {
         }
     }
     
-    async downloadWhisperModel(modelId) {
+    async downloadWhisperModel(modelId, selectAfter = modelId) {
         // Mark as installing
         this.installingModels = { ...this.installingModels, [modelId]: 0 };
         this.requestUpdate();
@@ -887,7 +899,9 @@ export class SettingsView extends LocalizedElement {
                 await this.loadLocalAIStatus();
                 
                 // Auto-select the model after download
-                await this.selectModel('stt', modelId);
+                if (!requiresTurbo(selectAfter) || this.apiKeys.whisper === 'local') {
+                    await this.selectModel('stt', selectAfter);
+                }
             } else {
                 // Remove from installing models on failure too
                 delete this.installingModels[modelId];
@@ -1250,6 +1264,7 @@ export class SettingsView extends LocalizedElement {
                     <button class="settings-button full-width" @click=${() => this.handleSaveKey('whisper')}>
                         ${t("Enable Whisper STT")}
                     </button>
+                    <small>${t("Enable Whisper to choose Hybrid or Smart Hybrid.")}</small>
                 `}
             </div>
         ` : ''}
@@ -1259,7 +1274,7 @@ export class SettingsView extends LocalizedElement {
         const apiKeyManagementHTML = html`
             <div class="api-key-section">
                 ${Object.entries(this.providerConfig)
-                    .filter(([id, config]) => id !== 'ollama' && id !== 'whisper' && !id.includes('-glass'))
+                    .filter(([id, config]) => id !== 'ollama' && id !== 'whisper' && id !== 'tinyasr' && !id.includes('-glass'))
                     .map(([id, config]) => {
                         // Regular providers
                         return html`
@@ -1282,7 +1297,7 @@ export class SettingsView extends LocalizedElement {
         const getModelName = (type, id) => {
             const models = type === 'llm' ? this.availableLlmModels : this.availableSttModels;
             const model = models.find(m => m.id === id);
-            return model ? model.name : id;
+            return model ? t(model.name) : id;
         }
 
         const renderLlmSelection = (role, label, selected) => html`
@@ -1335,18 +1350,20 @@ export class SettingsView extends LocalizedElement {
                     ${this.isSttListVisible ? html`
                         <div class="model-list">
                             ${this.availableSttModels.map(model => {
-                                const isWhisper = this.getProviderForModel('stt', model.id) === 'whisper';
+                                const isHybrid = requiresTurbo(model.id);
+                                const asset = isHybrid ? defaultWhisperModel : model.id;
+                                const isWhisper = isHybrid || this.getProviderForModel('stt', model.id) === 'whisper';
                                 const whisperModel = isWhisper && this.providerConfig?.whisper?.sttModels 
-                                    ? this.providerConfig.whisper.sttModels.find(m => m.id === model.id) 
+                                    ? this.providerConfig.whisper.sttModels.find(m => m.id === asset)
                                     : null;
-                                const isInstalling = this.installingModels[model.id] !== undefined;
-                                const installProgress = this.installingModels[model.id] || 0;
-                                
+                                const isInstalling = this.installingModels[asset] !== undefined;
+                                const installProgress = this.installingModels[asset] || 0;
+                                const hint = isHybrid && !whisperModel?.installed ? 'Download Turbo for both hybrids · up to 575 MB' : model.description;
                                 return html`
                                     <div class="model-item ${this.selectedStt === model.id ? 'selected' : ''}"
                                          aria-current=${this.selectedStt === model.id ? 'true' : 'false'}
                                          @click=${() => this.selectModel('stt', model.id)}>
-                                        <span>${model.name}</span>
+                                        <span>${t(model.name)}${hint ? html`<small>${t(hint)}</small>` : ''}</span>
                                         ${isWhisper ? html`
                                             ${isInstalling ? html`
                                                 <div class="install-progress">

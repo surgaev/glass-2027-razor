@@ -52,6 +52,11 @@ export class SttView extends LocalizedElement {
             box-sizing: border-box;
         }
 
+        .stt-message.draft::after {
+            content: ' …';
+            opacity: 0.8;
+        }
+
         .stt-message.them {
             background: rgba(255, 255, 255, 0.1);
             color: rgba(255, 255, 255, 0.9);
@@ -114,7 +119,7 @@ export class SttView extends LocalizedElement {
         this.requestUpdate();
     }
 
-    handleSttUpdate(event, { speaker, text, isFinal, isPartial }) {
+    handleSttUpdate(event, { speaker, text, isFinal, isPartial, segmentId }) {
         if (text === undefined) return;
 
         const container = this.shadowRoot.querySelector('.transcription-container');
@@ -123,7 +128,7 @@ export class SttView extends LocalizedElement {
         const findLastPartialIdx = spk => {
             for (let i = this.sttMessages.length - 1; i >= 0; i--) {
                 const m = this.sttMessages[i];
-                if (m.speaker === spk && m.isPartial) return i;
+                if (m.speaker === spk && m.isPartial && m.segmentId === segmentId) return i;
             }
             return -1;
         };
@@ -131,7 +136,10 @@ export class SttView extends LocalizedElement {
         const newMessages = [...this.sttMessages];
         const targetIdx = findLastPartialIdx(speaker);
 
-        if (isPartial) {
+        if (segmentId != null && !text) {
+            if (targetIdx === -1) return;
+            newMessages.splice(targetIdx, 1);
+        } else if (isPartial) {
             if (targetIdx !== -1) {
                 newMessages[targetIdx] = {
                     ...newMessages[targetIdx],
@@ -143,6 +151,7 @@ export class SttView extends LocalizedElement {
                 newMessages.push({
                     id: this.messageIdCounter++,
                     speaker,
+                    segmentId,
                     text,
                     isPartial: true,
                     isFinal: false,
@@ -214,7 +223,7 @@ export class SttView extends LocalizedElement {
                 ${this.sttMessages.length === 0
                     ? html`<div class="empty-state">${t("Waiting for speech...")}</div>`
                     : this.sttMessages.map(msg => html`
-                        <div class="stt-message ${this.getSpeakerClass(msg.speaker)}">
+                        <div class="stt-message ${this.getSpeakerClass(msg.speaker)} ${msg.segmentId != null && msg.isPartial ? 'draft' : ''}">
                             ${msg.text}
                         </div>
                     `)

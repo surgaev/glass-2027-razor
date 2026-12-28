@@ -17,7 +17,7 @@ export default function PrivacyPage() {
         </section>
         <section>
           <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("What runs on your Mac")}</h2>
-          <p>{t("Whisper Turbo transcribes microphone and system audio on your Mac. When you select a local Ollama model, it processes the transcript for summaries, or your question and its context for Ask, including a screenshot only when you choose to attach one.")}</p>
+          <p>{t("TinyASR Fast transcribes microphone and system audio on your Mac by default. Optional Whisper Turbo and both hybrid modes also run locally. When you select a local Ollama model, it processes the transcript for summaries, or your question and its context for Ask, including a screenshot only when you choose to attach one.")}</p>
         </section>
         <section>
           <h2 className="text-lg font-semibold text-gray-900 mb-2">{t("What a cloud provider receives")}</h2>

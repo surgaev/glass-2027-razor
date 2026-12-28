@@ -1,3 +1,4 @@
+const { tinyFast } = require('../config/tinyasrModels');
 const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
@@ -61,7 +62,7 @@ async function inspect(checkUpdates = false) {
     const state = {
         ollama: { installed: !!server || installedApp, running: !!server, version: server?.version },
         gemma: { installed: server ? !!model : null, size: model?.size },
-        whisper: { installed: hasWhisper, version: whisperVersion, canInstall: !!brew, bundled: !!whisper.bundledDirectory() },
+        whisper: { installed: hasWhisper, version: whisperVersion, canInstall: !!brew, bundled: !!whisper.bundledDirectory(), bundledWeights: whisper.hasBundledWeights() },
         assets
     };
     if (checkUpdates) {
@@ -79,15 +80,13 @@ async function inspect(checkUpdates = false) {
 
 async function selectLocalModels() {
     const state = await inspect();
-    if (!state.gemma.installed || !state.whisper.installed || !state.assets.every(s => s === 'ready')) {
+    if (!state.gemma.installed) {
         throw new Error('Check the local components before selecting these models.');
     }
     catalog.upsertModel({name: gemma, size: state.gemma.size, installed: true});
-    for (const provider of ['ollama', 'whisper']) {
-        const result = await models.setApiKey(provider, 'local');
-        if (!result.success) throw new Error(result.error || 'Could not enable ' + provider);
-    }
-    for (const [type, id] of [['llm', gemma], ['summary', gemma], ['ask', gemma], ['stt', defaultWhisperModel]]) {
+    const result = await models.setApiKey('ollama', 'local');
+    if (!result.success) throw new Error(result.error || 'Could not enable Ollama');
+    for (const [type, id] of [['llm', gemma], ['summary', gemma], ['ask', gemma], ['stt', tinyFast]]) {
         if (!await models.setSelectedModel(type, id)) throw new Error('Could not select the ' + type + ' model.');
     }
     return { success: true };

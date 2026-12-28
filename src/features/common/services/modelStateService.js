@@ -1,4 +1,4 @@
-const { defaultWhisperModel } = require('../config/whisperModels');
+const { tinyFast, requiresTurbo, tinyModels } = require('../config/tinyasrModels');
 const { EventEmitter } = require('events');
 const Store = require('electron-store');
 const { PROVIDERS, getProviderClass } = require('../ai/factory');
@@ -112,9 +112,9 @@ class ModelStateService extends EventEmitter {
 
     async handleLocalAIStateChange(service, state) {
         console.log(`[ModelStateService] LocalAI state changed: ${service}`, state);
-        if (!state.installed || !state.running) {
-            const types = service === 'ollama' ? ['llm'] : service === 'whisper' ? ['stt'] : [];
-            await this._autoSelectAvailableModels(types);
+        if (service === 'ollama' && (!state.installed || !state.running)) {
+            // Whisper is a CLI. Idle or absent is not a request to change speech providers.
+            await this._autoSelectAvailableModels(['llm']);
         }
         this.emit('state-updated', await this.getLiveState());
     }
@@ -146,6 +146,16 @@ class ModelStateService extends EventEmitter {
             let isCurrentModelValid = false;
             const forceReselection = forceReselectionForTypes.includes(type);
 
+            // Keep a saved STT choice across restarts and unrelated key changes.
+            // A blank profile still goes through setup before persisting a choice.
+            if (type === 'stt') {
+                const provider = this.getProviderForModel(currentModelId, type);
+                if (apiKeys[provider] && (!requiresTurbo(currentModelId) || apiKeys.whisper)) continue;
+                if (currentModelId || Object.values(apiKeys).some(Boolean)) {
+                    await this.setSelectedModel('stt', tinyFast);
+                }
+                continue;
+            }
             if (currentModelId && !forceReselection) {
                 const provider = this.getProviderForModel(currentModelId, type);
                 const apiKey = apiKeys[provider];
@@ -162,8 +172,7 @@ class ModelStateService extends EventEmitter {
                         const provider = this.getProviderForModel(model.id, type);
                         return provider && provider !== 'ollama' && provider !== 'whisper';
                     });
-                    const defaultStt = type === 'stt' && availableModels.find(model => model.id === defaultWhisperModel);
-                    const newModel = defaultStt || apiModel || availableModels[0];
+                    const newModel = apiModel || availableModels[0];
                     await this.setSelectedModel(type, newModel.id);
                     console.log(`[ModelStateService] Auto-selected ${type.toUpperCase()} model: ${newModel.id}`);
                 } else {
@@ -260,7 +269,7 @@ class ModelStateService extends EventEmitter {
             llm: active.llm?.selected_llm_model || null,
             summary: roleSelection(this.store, 'summary', active.llm),
             ask: roleSelection(this.store, 'ask', active.llm),
-            stt: active.stt?.selected_stt_model || null,
+            stt: active.stt?.selected_stt_model || tinyFast,
         };
     }
     
@@ -280,6 +289,10 @@ class ModelStateService extends EventEmitter {
 
         const existingSettings = await providerSettingsRepository.getByProvider(provider) || {};
         const newSettings = { ...existingSettings };
+        if (provider === 'tinyasr') {
+            if (requiresTurbo(modelId) && !(await providerSettingsRepository.getByProvider('whisper'))?.api_key) return false;
+            newSettings.api_key = 'local';
+        }
 
         if (type === 'llm') {
             newSettings.selected_llm_model = modelId;
@@ -310,12 +323,17 @@ class ModelStateService extends EventEmitter {
             if (!setting.api_key) continue;
 
             const providerId = setting.provider;
+            if (providerId === 'tinyasr') continue;
             if (providerId === 'ollama' && type === 'llm') {
                 const installed = ollamaModelRepository.getInstalledModels();
                 available.push(...installed.map(m => ({ id: m.name, name: m.name })));
             } else if (PROVIDERS[providerId]?.[modelListKey]) {
                 available.push(...PROVIDERS[providerId][modelListKey]);
             }
+        }
+        if (type === 'stt') {
+            const enabled = allSettings.some(s => s.provider === 'whisper' && s.api_key);
+            available.unshift(...tinyModels.filter(m => enabled || !requiresTurbo(m.id)));
         }
         return [...new Map(available.map(item => [item.id, item])).values()];
     }
@@ -330,6 +348,7 @@ class ModelStateService extends EventEmitter {
             return setting?.api_key ? { provider, model, apiKey: setting.api_key } : null;
         }
         const activeSetting = await providerSettingsRepository.getActiveProvider(type);
+        if (type === 'stt' && !activeSetting) return { provider: 'tinyasr', model: tinyFast, apiKey: 'local' };
         if (!activeSetting || !PROVIDERS[activeSetting.provider]) return null;
         
         const model = type === 'llm' ? activeSetting.selected_llm_model : activeSetting.selected_stt_model;
@@ -405,7 +424,8 @@ class ModelStateService extends EventEmitter {
             if (provider === 'ollama') return false; // ollama는 STT 없음
             return PROVIDERS[provider]?.sttModels?.length > 0 || provider === 'whisper';
         });
-        return hasLlmKey && hasSttKey;
+        // The setup wizard allows a deliberate transcript-only setup, without an LLM key.
+        return hasSttKey && (hasLlmKey || apiKeyMap.tinyasr === 'local');
     }
 }
 

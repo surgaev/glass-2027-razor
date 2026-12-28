@@ -72,6 +72,67 @@ function isLikelyWhisperCliHallucination(raw) {
     return false;
 }
 
+async function transcribePcm(service, model, sessionId, audioData, timeout = 0) {
+    let tempFile;
+    try {
+        tempFile = await service.saveAudioToTemp(audioData, sessionId);
+
+        if (!tempFile || typeof tempFile !== 'string') {
+            throw new Error('Invalid Whisper temp file');
+        }
+
+        const whisperPath = await service.getWhisperPath();
+        const modelPath = await service.getModelPath(model);
+
+        if (!whisperPath || !modelPath) {
+            throw new Error('Invalid Whisper executable or model path');
+        }
+
+        const child = spawn(whisperPath, [
+            '-m', modelPath,
+            '-f', tempFile,
+            ...(service.useCpuOnly ? ['--no-gpu'] : []),
+            '--no-timestamps',
+            '--language', 'ru',
+            '--threads', '4',
+            '--suppress-nst',
+            '--vad',
+            '--vad-model', await service.getModelPath('ggml-silero-v6.2.0'),
+            // Drop segments the model itself scores as non-speech.
+            '--no-speech-thold', '0.6',
+            // Reject low-confidence and high-entropy decodes — hallucinated
+            // spans score badly on both.
+            '--logprob-thold', '-1.0',
+            '--entropy-thold', '2.4',
+            // Greedy, no temperature fallback: the fallback ladder is what
+            // lets the decoder keep retrying until it invents something.
+            '--temperature', '0.0',
+            '--no-fallback',
+        ], timeout ? { timeout, killSignal: 'SIGKILL' } : {});
+
+        let output = '';
+        let errorOutput = '';
+
+        child.stdout.on('data', (data) => {
+            output += data.toString();
+        });
+
+        child.stderr.on('data', (data) => {
+            errorOutput += data.toString();
+        });
+
+        const code = await new Promise((resolve, reject) => {
+            child.once('error', reject);
+            child.once('close', resolve);
+        });
+        if (code !== 0) throw new Error('Whisper exited with ' + code + ': ' + errorOutput.slice(-300));
+        const text = output.trim();
+        return isLikelyWhisperCliHallucination(text) ? '' : text;
+    } finally {
+        if (tempFile) await service.cleanupTempFile(tempFile);
+    }
+}
+
 class WhisperSTTSession extends EventEmitter {
     constructor(model, whisperService, sessionId) {
         super();
@@ -126,81 +187,11 @@ class WhisperSTTSession extends EventEmitter {
         const audioData = this.audioBuffer;
         this.audioBuffer = Buffer.alloc(0);
 
-        let tempFile;
         try {
-            tempFile = await this.whisperService.saveAudioToTemp(audioData, this.sessionId);
-            
-            if (!tempFile || typeof tempFile !== 'string') {
-                console.error('[WhisperSTT] Invalid temp file path:', tempFile);
-                return;
-            }
-            
-            const whisperPath = await this.whisperService.getWhisperPath();
-            const modelPath = await this.whisperService.getModelPath(this.model);
-
-            if (!whisperPath || !modelPath) {
-                console.error('[WhisperSTT] Invalid whisper or model path:', { whisperPath, modelPath });
-                return;
-            }
-
-            const child = spawn(whisperPath, [
-                '-m', modelPath,
-                '-f', tempFile,
-                ...(this.whisperService.useCpuOnly ? ['--no-gpu'] : []),
-                '--no-timestamps',
-                '--language', 'ru',
-                '--threads', '4',
-                '--suppress-nst',
-                '--vad',
-                '--vad-model', await this.whisperService.getModelPath('ggml-silero-v6.2.0'),
-                // Drop segments the model itself scores as non-speech.
-                '--no-speech-thold', '0.6',
-                // Reject low-confidence and high-entropy decodes — hallucinated
-                // spans score badly on both.
-                '--logprob-thold', '-1.0',
-                '--entropy-thold', '2.4',
-                // Greedy, no temperature fallback: the fallback ladder is what
-                // lets the decoder keep retrying until it invents something.
-                '--temperature', '0.0',
-                '--no-fallback',
-            ]);
-
-            let output = '';
-            let errorOutput = '';
-
-            child.stdout.on('data', (data) => {
-                output += data.toString();
-            });
-
-            child.stderr.on('data', (data) => {
-                errorOutput += data.toString();
-            });
-
-            const code = await new Promise((resolve, reject) => {
-                child.once('error', reject);
-                child.once('close', resolve);
-            });
-            if (code === 0 && output.trim()) {
-                const transcription = output.trim();
-                if (isLikelyWhisperCliHallucination(transcription)) {
-                    console.log(`[WhisperSTT-${this.sessionId}] Filtered likely hallucination: "${transcription}"`);
-                } else {
-                    console.log(`[WhisperSTT-${this.sessionId}] Transcription: "${transcription}"`);
-                    this.emit('transcription', {
-                        text: transcription,
-                        timestamp: Date.now(),
-                        confidence: 1.0,
-                        sessionId: this.sessionId
-                    });
-                }
-            } else if (errorOutput) {
-                console.error(`[WhisperSTT-${this.sessionId}] Process error:`, errorOutput);
-            }
+            const text = await transcribePcm(this.whisperService, this.model, this.sessionId, audioData);
+            if (text) this.emit('transcription', { text, timestamp: Date.now(), confidence: 1, sessionId: this.sessionId });
         } catch (error) {
-            console.error('[WhisperSTT] Processing error:', error);
             this.emit('error', error);
-        } finally {
-            if (tempFile) await this.whisperService.cleanupTempFile(tempFile);
         }
     }
 
@@ -334,6 +325,7 @@ class WhisperProvider {
 }
 
 module.exports = {
+    transcribePcm,
     WhisperProvider,
     WhisperSTTSession
 };

@@ -29,10 +29,13 @@ files:
 
 # Additional resources to be copied into the app's resources directory
 extraResources:
+    - from: tinyasr
+      to: tinyasr
     - from: pickleglass_web/out
       to: out
 
 asarUnpack:
+    - "src/features/common/ai/providers/tinyasrWorker.js"
     - "src/ui/assets/SystemAudioDump"
     - "**/node_modules/sharp/**/*"
     - "**/node_modules/@img/**/*"

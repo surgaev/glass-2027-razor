@@ -2,6 +2,8 @@ import { html, css } from '../assets/lit-core-2.7.4.min.js';
 import { t, LocalizedElement } from '../i18n/language.js';
 import { defaultWhisperModel } from '../../features/common/config/whisperModels';
 
+import { tinyFast } from '../../features/common/config/tinyasrModels';
+
 const gemma = 'gemma4:e4b';
 const api = () => window.api.apiKeyHeader;
 
@@ -75,6 +77,12 @@ export class LocalModelSetup extends LocalizedElement {
             const assetsReady = assets.every(status => status === 'ready');
             const ollamaDownload = () => window.api.common.openExternal('https://ollama.com/download/mac');
             rows = html`
+                ${this.row('TinyASR Fast', 'Built-in Russian captions. Summary and Ask need a separate model.',
+                    this.action('Use TinyASR', () => this.run('Selecting models', async () => {
+                        if (!await api().setSelectedModel({ type: 'stt', modelId: tinyFast })) throw new Error(t('Could not select TinyASR.'));
+                        this.dispatchEvent(new CustomEvent('local-setup-complete', { bubbles: true, composed: true }));
+                        return state;
+                    }, false)))}
                 ${this.row('Ollama', ollama.installed ? this.versionStatus(ollama) : 'Required to run Gemma',
                     !ollama.installed ? this.action('Get Ollama', ollamaDownload) :
                     !ollama.running ? this.action('Start Ollama', () => this.run('Starting Ollama', () => api().startOllamaService())) :
@@ -88,16 +96,16 @@ export class LocalModelSetup extends LocalizedElement {
                         if (!now.gemma.installed) throw new Error('The download did not finish. Try again.');
                         return now;
                     }, false)) : '')}
-                ${this.row('Whisper speech engine', whisper.installed ? this.versionStatus(whisper) : 'Required for local transcription',
+                ${this.row('Whisper speech engine', whisper.installed ? this.versionStatus(whisper) : 'Required for Turbo and Hybrid',
                     !whisper.installed && whisper.canInstall ? this.action('Install Whisper', () => this.run('Installing Whisper', () => api().installLocalAI('whisper'))) :
                     whisper.update && whisper.bundled ? this.action('Glass releases', () => window.api.common.openExternal('https://github.com/surgaev/glass-2027-razor/releases')) :
                     whisper.update || !whisper.installed ? this.action('Setup guide', () => window.api.common.openExternal('https://formulae.brew.sh/formula/whisper.cpp')) : '')}
                 ${whisper.update && !whisper.bundled ? html`<p class="status">${t("For Homebrew installs, run")} <code>brew upgrade whisper.cpp</code> ${t("to update.")}</p>` : ''}
-                ${this.row('Whisper Large v3 Turbo + Silero VAD', assetsReady ? (whisper.bundled ? 'Included in Glass · Verified' : 'Verified on this Mac') : assets.includes('repair') ? 'Local files need repair' : 'Speech files missing · up to 575 MB',
+                ${this.row('Whisper Large v3 Turbo + Silero VAD', assetsReady ? (whisper.bundledWeights ? 'Included in Glass · Verified' : 'Verified on this Mac') : assets.includes('repair') ? 'Local files need repair' : 'Optional for Turbo and both hybrids · up to 575 MB',
                     !assetsReady && whisper.installed ? this.action('Get speech files', () => this.run('Preparing speech files', () => api().downloadWhisperModel(defaultWhisperModel))) : '')}
-                <p>${t("Choose Gemma for Summary and Ask, and Whisper for speech. You can change each model later in Settings.")}</p>
+                <p>${t("Use TinyASR Fast for speech and Gemma for Summary and Ask. Both hybrid modes are optional in Settings.")}</p>
                 <div class="buttons">
-                    <button ?disabled=${!!this.busy || !model.installed || !whisper.installed || !assetsReady} @click=${() => this.run('Selecting models', async () => {
+                    <button ?disabled=${!!this.busy || !model.installed} @click=${() => this.run('Selecting models', async () => {
                         await api().selectLocalModels();
                         this.dispatchEvent(new CustomEvent('local-setup-complete', {bubbles:true, composed:true}));
                         return state;

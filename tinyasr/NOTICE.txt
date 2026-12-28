@@ -1,0 +1,6 @@
+TinyASR by Telegram, GPL-3.0-or-later. See COPYING.
+Upstream source and build instructions for the bundled models and WebAssembly engines:
+https://github.com/dkaraush/tinyasr/tree/39021c5372df3d311c9968583c60331e03ab097b
+Unmodified files: models/en-ru-uk.tzf.gz, models/silero_vad.onnx.gz,
+web/tinyasr.wasm, web/tinyasr-relaxed.wasm. The two engines are alternatives.
+Silero VAD (MIT) — see SILERO-LICENSE.txt.

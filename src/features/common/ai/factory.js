@@ -1,3 +1,4 @@
+const { tinyModels } = require('../config/tinyasrModels');
 const { whisperModels } = require('../config/whisperModels');
 // factory.js
 
@@ -67,6 +68,12 @@ const PROVIDERS = {
       handler: () => require("./providers/ollama"),
       llmModels: [], // Dynamic models populated from installed Ollama models
       sttModels: [], // Ollama doesn't support STT yet
+  },
+  'tinyasr': {
+      name: 'TinyASR',
+      handler: () => require('./providers/tinyasr'),
+      llmModels: [],
+      sttModels: tinyModels,
   },
   'whisper': {
       name: 'Whisper (Local)',

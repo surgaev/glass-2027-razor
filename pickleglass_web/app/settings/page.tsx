@@ -98,7 +98,7 @@ export default function SettingsPage() {
 
               <div className="bg-white border border-gray-200 rounded-lg p-6">
                 <h3 className="text-lg font-semibold text-gray-900 mb-1">OpenAI API</h3>
-                <p className="text-sm text-gray-600 mb-4">{t("Glass uses this key when you select OpenAI for summaries, Ask, or transcription. Local Whisper and Ollama run on your Mac without an API key.")} </p>
+                <p className="text-sm text-gray-600 mb-4">{t("Glass uses this key when you select OpenAI for summaries, Ask, or transcription. Local TinyASR, Whisper and Ollama run on your Mac without an API key.")} </p>
                 
                 <a href="/settings/usage" className="mb-4 inline-block text-sm font-medium underline">{t("View API usage and balances")}</a>
                 <div className="max-w-sm">

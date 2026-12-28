@@ -62,7 +62,7 @@ export default function UsagePage() {
           <div className="my-4">
             <OpenAICostBreakdown costs={spend} showZeroTranscription />
           </div>
-          <p className="text-sm text-gray-600">{t("Tracking started")} {new Date(spend.trackingSince * 1000).toLocaleDateString(locale, {year: 'numeric', month: 'short', day: 'numeric'})}{t(". Estimates use reported tokens for summaries and Ask, and audio sent for transcription. Local Whisper and Ollama add $0.")}</p>
+          <p className="text-sm text-gray-600">{t("Tracking started")} {new Date(spend.trackingSince * 1000).toLocaleDateString(locale, {year: 'numeric', month: 'short', day: 'numeric'})}{t(". Estimates use reported tokens for summaries and Ask, and audio sent for transcription. Local TinyASR, Whisper and Ollama add $0.")}</p>
           {spend.missing > 0 && <p className="mt-1 text-sm text-gray-600">{t("Requests without usage or a known rate are excluded.")}</p>}
         </> : <p>{t("Loading local usage…")}</p>}
         <a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener noreferrer" className="mt-4 inline-block rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white">{t("Balance and top up ↗")}</a>

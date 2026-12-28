@@ -331,9 +331,15 @@ class WhisperService extends EventEmitter {
         return fs.existsSync(directory) ? directory : null;
     }
 
-    modelFile(id) {
+    hasBundledWeights() {
+        // Older packages included both files. The universal DMG only ships the CLI.
         const bundle = this.bundledDirectory();
-        if (bundle && (id === defaultWhisperModel || id === 'ggml-silero-v6.2.0')) {
+        return !!bundle && fs.existsSync(path.join(bundle, 'models'));
+    }
+
+    modelFile(id) {
+        if (this.hasBundledWeights() && (id === defaultWhisperModel || id === 'ggml-silero-v6.2.0')) {
+            const bundle = this.bundledDirectory();
             return path.join(bundle, 'models', id + '.bin');
         }
         const directory = this.modelsDir || path.join(os.homedir(), '.glass', 'whisper', 'models');
@@ -451,8 +457,8 @@ class WhisperService extends EventEmitter {
                 } catch (error) {
                     if (error.code !== 'ENOENT') throw error;
                 }
-                if (this.bundledDirectory() && (id === 'ggml-silero-v6.2.0' || id === defaultWhisperModel)) {
-                    throw new Error('The bundled Whisper speech files are damaged. Replace Glass using the With-Whisper DMG.');
+                if (this.hasBundledWeights() && (id === 'ggml-silero-v6.2.0' || id === defaultWhisperModel)) {
+                    throw new Error('The bundled Whisper speech files are damaged. Reinstall Glass from the official release.');
                 }
                 const temporary = destination + '.' + crypto.randomUUID() + '.part';
                 try {
@@ -491,9 +497,6 @@ class WhisperService extends EventEmitter {
 
     async handleGetInstalledModels() {
         try {
-            if (!this.installState.isInitialized) {
-                await this.initialize();
-            }
             const models = await this.getInstalledModels();
             return { success: true, models };
         } catch (error) {
@@ -577,15 +580,11 @@ class WhisperService extends EventEmitter {
     }
 
     async getInstalledModels() {
-        if (!this.installState.isInitialized) {
-            console.log('[WhisperService] Service not initialized for getInstalledModels, initializing now...');
-            await this.initialize();
-        }
-
+        // A periodic inventory must never install the CLI on a TinyASR-only Mac.
         const models = [];
         for (const [modelId, modelInfo] of Object.entries(this.availableModels)) {
             try {
-                const modelPath = await this.getModelPath(modelId);
+                const modelPath = this.modelFile(modelId);
                 await fsPromises.access(modelPath, fs.constants.R_OK);
                 models.push({
                     id: modelId,

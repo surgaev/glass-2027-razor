@@ -110,7 +110,7 @@ ${recentConversation}
             const requestSessionId = this.currentSessionId;
             const modelInfo = await modelStateService.getCurrentModelInfo('summary');
             if (!modelInfo || !modelInfo.apiKey) {
-                throw new Error('AI model or API key is not configured.');
+                return null; // Transcript-only setup without a summary provider.
             }
             console.log(`🤖 Sending analysis request to ${modelInfo.provider} using model ${modelInfo.model}`);
             
